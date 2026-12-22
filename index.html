@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>スプリントノート</title>
+<meta name="theme-color" content="#a93a26">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="スプリント">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png?v=3">
+<link rel="icon" href="icon.png?v=3">
+<link id="font" rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="style.css?v=8">
+<script>window.SPRINT_SA = true;</script>
+<script>
+/* ファイルの読み込みを見張り、足りないときは名前を画面に出す */
+window.SPRINT_FILES = {};
+function fileReady(name, version) { SPRINT_FILES[name] = version; }
+addEventListener('load', () => {
+  const missing = [...document.querySelectorAll('script[data-part]')].map(s => s.dataset.part).filter(n => !SPRINT_FILES[n]);
+  if (!missing.length) return;
+  const p = document.createElement('p');
+  p.style.cssText = 'position:fixed;inset:auto 0 0;z-index:99;margin:0;padding:16px 16px 40px;background:#b80f2b;color:#fff;font:16px/1.6 sans-serif';
+  p.textContent = '読み込めないファイルがあります：' + missing.join('、') + '。GitHubに同じ名前で置いてあるか、中身が途中で切れていないかを確認してください。';
+  document.body.append(p);
+});
+</script>
+</head>
+<body>
+<main>
+<section id="v-home"><div class="band"><div class="in">
+ <div class="hb row sp"><div><span class="s" id="h-date"></span><h1>今日</h1></div><span><button class="txt" data-act="cards">並べ替え</button><button class="txt" data-go="set">設定</button></span></div>
+ <p class="warn" id="note" hidden></p><div data-help="home"></div>
+ <div class="cards" id="cards"></div><div id="bkup"></div>
+ <h2 style="margin-top:38px">日記</h2><div data-help="diary"></div><div class="seg down12" id="tlf"></div><div id="tl"></div>
+</div></div></section>
+
+<section id="v-rec" hidden>
+ <div class="band hero"><div class="in">
+  <h1>記録</h1><div class="seg" id="sub-rec" style="margin-block:8px 14px"></div>
+  <div id="hero-me"><div class="seg" id="dist"></div>
+  <form class="qk up12" id="rqf"><input id="rqt" inputmode="decimal" aria-label="タイムや数値" autocomplete="off"><button class="go">記録</button><input id="rqd" class="d" type="date" aria-label="日付"></form>
+  <div id="head"></div>
+  <div class="chips" id="fltq" role="group" aria-label="グラフの絞り込み"></div>
+  <div id="cw"><svg id="chart" role="img" aria-label="日付ごとの記録の線グラフ"></svg></div><div id="tip" aria-live="polite"></div></div>
+ </div></div>
+ <div class="band"><div class="in">
+ <div id="p-rec-me"><div data-help="rec"></div><div class="row"><button data-go="view">一覧・印刷</button><button data-act="goal">目標</button><button data-act="dists">距離・種目を編集</button><button data-new="records">くわしく入力</button></div><details class="fold" id="pbs" hidden><summary>自己ベストの歩み</summary><div id="pbsL"></div></details><div id="segs"></div><div data-help="seg"></div><details class="fold" id="fltD"><summary>条件でしぼる</summary><div class="g" id="flt"></div></details><div class="up16" id="recs"></div></div>
+ <div id="p-rec-vol" hidden><div data-help="vol"></div><div id="vol"></div></div>
+ <div id="p-rec-calc" hidden>
+  <h2>ストライドとピッチ</h2><div data-help="st"></div><form class="g" id="f-st"><label>距離<select id="x-d"><option>100</option><option>60</option><option>200</option></select></label><label>タイム（秒）<input id="x-t" inputmode="decimal" placeholder="11.50" autocomplete="off"></label><label>歩数<input id="x-n" inputmode="decimal" placeholder="50.5" autocomplete="off"></label></form><div id="x-o"></div>
+  <h2>通過タイムでタイプを見る</h2><div data-help="sp"></div><form class="g" id="f-sp"><label>30m通過<input id="y-a" inputmode="decimal" placeholder="4.20" autocomplete="off"></label><label>60m通過<input id="y-b" inputmode="decimal" placeholder="7.20" autocomplete="off"></label><label>100m<input id="y-c" inputmode="decimal" placeholder="11.30" autocomplete="off"></label></form><div id="y-o"></div><button data-act="spsave" id="y-s" hidden>この通過タイムを記録に残す</button>
+  <h2>風の補正（100m）</h2><div data-help="wind"></div><form class="g" id="f-w"><label>タイム（秒）<input id="z-t" inputmode="decimal" placeholder="10.80" autocomplete="off"></label><label>風（m/s）<input id="z-w" placeholder="+2.5" autocomplete="off"></label><label>競技場の標高（m・任意）<input id="z-h" inputmode="decimal" placeholder="0" autocomplete="off"></label></form><div id="z-o"></div>
+  <p class="s">計算式：<a href="https://arxiv.org/abs/physics/0006057">Mureikaの100m風・標高補正式</a>。目安の値で、公認記録にはなりません。</p></div>
+ <div id="p-rec-team" hidden><div data-help="team"></div><p class="s" id="t-sh">ここに入れた内容は、このアプリを共有した相手にも見えます。自分のタブの記録や日誌は相手には見えません。</p><p class="warn" id="t-ro" hidden>閲覧だけできます。入力は、編集できる人が行います。</p>
+  <div class="row tw"><button class="go" data-new="team">＋ タイムを一括入力</button><button data-new="tvids">＋ 動画リンク</button></div>
+  <h2>チームの記録</h2><div id="team"></div><h2>動画リンク</h2><div id="tvs"></div></div>
+ </div></div>
+</section>
+
+<section id="v-clock" hidden><div class="band"><div class="in">
+ <div class="hb row sp"><h1>タイマー</h1><span id="ckS"></span></div>
+<div class="seg" id="sub-clock"></div><div class="ck"><div class="s" id="ckL"></div><div id="ckT">0:00</div><div class="ckb"><i id="ckB"></i></div></div>
+ <div id="ckA" hidden><div class="big2" id="ckA1"></div><div id="ckA2"></div></div>
+ <div id="p-clock-timer"><div class="seg center" id="ck1"></div><div class="three big2 up16" id="ck1b"></div></div>
+ <div id="p-clock-sw" hidden><div class="g big2" id="ck2b"></div></div>
+ <div id="p-clock-iv" hidden><div id="ck3"></div></div><div data-help="clock" id="ckH" style="margin-top:20px"></div>
+</div></div></section>
+
+<section id="v-more" hidden><div class="band"><div class="in">
+ <div class="hb row sp"><h1>もっと</h1></div>
+<div class="mt"><button data-clubopen="today"><b>部活</b><span class="s">予定・メニュー・振り返り</span></button><button data-liftopen="today"><b>筋トレ</b><span class="s">重さ・回数・推移</span></button><button data-menulist="all"><b>メニュー一覧</b><span class="s">部活と自主練を並べて見る</span></button><button data-go="view"><b>一覧・印刷</b><span class="s">写真やPDFに残す</span></button><button data-go="ai"><b>動画</b><span class="s">測る・比べる・AI</span></button><button data-go="meet"><b>試合</b><span class="s">日程・持ち物</span></button><button data-open="menu/care"><b>体とケア</b><span class="s">張り・ストレッチ</span></button><button data-go="tech"><b>図鑑</b><span class="s">技術とドリル</span></button><button data-open="rec/calc"><b>計算</b><span class="s">歩幅・風の補正</span></button><button data-open="rec/team"><b>チーム</b><span class="s">まとめて入力</span></button><button data-go="set"><b>設定</b><span class="s">デザイン・説明・データ</span></button></div>
+</div></div></section>
+
+<section id="v-view" hidden><div class="band"><div class="in">
+ <div class="hb row sp"><h1>一覧・印刷</h1><button class="txt" data-act="back">‹ もどる</button></div>
+<div data-help="view"></div><div class="seg" id="vw1"></div><div class="seg up8" id="vw2"></div><div class="row up14"><button class="go" data-act="toimg">写真で保存</button><button class="go" data-act="topdf">PDFで保存</button><span class="s" id="vws" aria-live="polite"></span></div><div class="sheet" id="sheet"></div>
+</div></div></section>
+
+<section id="v-set" hidden><div class="band"><div class="in">
+ <div class="hb row sp"><h1>設定</h1><button class="txt" data-act="back">‹ もどる</button></div>
+<h2>使い方の説明</h2><div class="seg" id="hset"></div><button class="txt up6" data-act="helps">項目ごとに選ぶ</button><h2>デザイン</h2><div data-help="look"></div><div class="row"><button class="go" data-act="newlook">＋ 自分のデザインを作る</button></div><div id="dsg"></div><div id="skins"></div>
+ <h2>データ</h2><div data-help="data"></div><p id="dsize"></p><div class="row"><button data-act="exp">書き出す</button><button data-act="imp">読み込む</button><button class="txt" data-act="errs">不具合の記録</button><button class="txt" data-act="files">ファイルの版</button></div>
+</div></div></section>
+
+<section id="v-ai" hidden><div class="band"><div class="in">
+ <div class="hb row sp"><h1>走りの動画</h1><button class="txt" data-act="back">‹ もどる</button></div><div class="seg" id="mode" style="margin-block:10px 14px"></div>
+ <div id="shared">
+ <label>動画、または連続写真<input id="file" type="file" accept="video/*,image/*" multiple></label>
+ <p class="s up8">真横から、全身が大きく写るように撮ると見やすくなります。動画はこの端末で開くだけで、送信も保存もされません。</p>
+ <div id="vbox" hidden>
+  <div id="stage"><video id="vid" muted playsinline preload="auto"></video><canvas id="ink"></canvas></div>
+  <input type="range" id="seek" min="0" max="1" step="any" value="0" aria-label="再生位置">
+  <div class="ctl"><button id="bk">◀ 1コマ</button><button id="pp">再生</button><button id="fw">1コマ ▶</button></div>
+  <div class="g gap12"><label>再生速度<select id="rate"><option value="1">等速</option><option value="0.5">1/2</option><option value="0.25" selected>1/4</option><option value="0.1">1/10</option></select></label>
+  <label>撮影の種類<select id="slow"><option value="30,1">通常 30fps</option><option value="60,1">通常 60fps</option><option value="30,4">120fps・ゆっくり再生される</option><option value="30,8">240fps・ゆっくり再生される</option><option value="120,1">120fps・等速で再生される</option><option value="240,1">240fps・等速で再生される</option></select></label></div>
+ </div></div>
+ <div id="p-see"><div id="see" hidden>
+  <h2>線と角度を書く</h2><div data-help="line"></div><div class="seg" id="tools"></div><p class="s up8" id="toolh"></p><button id="stS">この場面を線ごと残す</button>
+  <h2>接地時間・ピッチ・歩幅を測る</h2><div data-help="meas"></div>
+  <div class="row"><button id="fps">1秒のコマ数を調べる</button><span class="s" id="fpsR" aria-live="polite"></span></div>
+  <div class="ctl"><button id="k-on" class="go">着いた</button><button id="k-off">離れた</button><button id="k-un">1つ戻す</button></div>
+  <label class="up12">最初の接地から最後の接地までの距離（m・任意）<input id="k-m" inputmode="decimal" placeholder="例 6.0" autocomplete="off"></label>
+  <div id="kres"></div><button id="k-save" hidden>計測を保存</button></div>
+  <h2>残した場面</h2><div data-help="still"></div><div id="stills"></div>
+  <h2>計測の履歴</h2><div id="meas"></div></div>
+ <div id="p-cmp" hidden><div data-help="cmp"></div>
+  <div class="g"><label>動画1<input type="file" id="cf0" accept="video/*"></label><label>動画2<input type="file" id="cf1" accept="video/*"></label></div>
+  <div id="cbox" hidden><div class="seg gap12" id="clay"></div>
+  <div class="two" id="two"><div><video id="cv0" muted playsinline preload="auto"></video><input type="range" id="cs0" min="0" max="1" step="any" value="0" aria-label="動画1の開始位置"><div class="nd"><button data-nudge="0/-1">◀ 動画1</button><button data-nudge="0/1">動画1 ▶</button></div></div><div><video id="cv1" muted playsinline preload="auto"></video><input type="range" id="cs1" min="0" max="1" step="any" value="0" aria-label="動画2の開始位置"><div class="nd"><button data-nudge="1/-1">◀ 動画2</button><button data-nudge="1/1">動画2 ▶</button></div></div></div>
+  <div id="ovc" class="g down12" hidden><label>動画2の濃さ<input type="range" id="ovA" min="0" max="1" step="0.05" value="0.5"></label><label>動画2の大きさ<input type="range" id="ovS" min="0.5" max="2" step="0.01" value="1"></label><label>左右にずらす<input type="range" id="ovX" min="-60" max="60" step="0.5" value="0"></label><label>上下にずらす<input type="range" id="ovY" min="-60" max="60" step="0.5" value="0"></label></div>
+  <div class="ctl"><button id="c-bk">◀ 1コマ</button><button id="c-pp" class="go">同時に再生</button><button id="c-fw">1コマ ▶</button></div>
+  <div class="row up10"><button id="c-re">合わせた位置に戻す</button><select class="wauto" id="c-rate" aria-label="再生速度"><option value="1">等速</option><option value="0.5">1/2</option><option value="0.25" selected>1/4</option><option value="0.1">1/10</option></select></div></div></div>
+ <div id="p-ai" hidden><div data-help="ai"></div>
+ <div id="cutbox" hidden><p class="s">AIに送るのは、切り出したコマだけです。</p>
+  <label>切り出す長さ（実際の時間）<select id="span"><option value="0.6">0.6秒</option><option value="1" selected>1秒（約4歩）</option><option value="2">2秒</option><option value="4">4秒</option></select></label>
+  <button class="up12" id="cut">この位置から8コマ切り出す</button></div>
+ <div id="thumbs"></div><p class="s" id="thint" hidden>ぶれたコマはタップすると外せます。</p>
+ <div class="g">
+  <label>局面<select id="a-phase"><option>スタート・加速（0〜30m）</option><option>最大疾走（30〜70m）</option><option>維持・減速（70m〜）</option><option>わからない</option></select></label>
+  <label>撮影方向<select id="a-view"><option>横</option><option>正面</option><option>後ろ</option><option>斜め</option></select></label>
+  <label class="w">気になっていること（任意）<textarea id="a-ask" placeholder="例：30m以降で伸びない。足が後ろに流れる気がする"></textarea></label>
+ </div>
+ <div class="row up12"><button class="go" id="run" disabled>AIで分析する</button><button id="stop" hidden>中止</button><span id="prog" class="s" aria-live="polite"></span></div>
+ <h2>分析結果</h2><div id="anas"></div></div>
+</div></div></section>
+
+<section id="v-menu" hidden><div class="band"><div class="in">
+ <div class="hb"><h1>練習</h1></div><div class="seg up8" id="sub-menu"></div>
+ <div class="row gap12" id="daybar"><button id="d-prev" aria-label="前の日">←</button><input id="d-day" type="date" aria-label="練習日" style="width:auto;flex:1"><button id="d-next" aria-label="次の日">→</button></div>
+ <div id="p-menu-log"><div data-alertbox></div><div data-help="log"></div><div id="sess"></div>
+ <div class="row up12"><button class="go" data-run="s" id="logrun">大きく表示して始める</button><button data-act="pick">＋ メニュー</button><button data-act="copy">別の日からコピー</button><button data-act="saveset">セットに保存</button></div>
+ <h2>レスト</h2><div data-help="rest"></div><div class="seg" id="rests"></div>
+ <h2>ふり返り</h2><div data-help="ref"></div>
+ <div class="row sp"><span class="s">押すだけで残ります</span><button class="txt" data-act="tags">言葉を編集</button></div><div class="seg down14" id="tagsd"></div>
+ <h3>調子</h3><div class="down14" id="condL"></div>
+ <div class="g"><label>きつさ<select id="s-rpe"><option value="">未記入</option><option>楽</option><option>ふつう</option><option>きつい</option><option>限界</option></select></label>
+ <label>睡眠（時間）<input id="s-sleep" inputmode="decimal" placeholder="7.5" autocomplete="off"></label><label>張り・痛み<button type="button" data-tab="menu/care" id="bsum" style="display:block;width:100%;text-align:left"></button></label>
+ <label class="w">メモ<textarea id="s-memo" placeholder="よかった感覚、次に試すことなど"></textarea></label></div>
+ <div class="up14" id="aic"></div><div id="clr" class="danger"><button class="txt" data-act="clearday">この日の記録を全部消す</button></div></div>
+ <div id="p-menu-table" hidden><div class="up12 row sp"><h2 class="m0">自主練のメニュー表</h2><button class="txt" data-menulist="own">一覧で見る</button></div><div data-help="table"></div><div class="row"><button class="go" data-act="paste">文章を貼り付けて作る</button><button data-new="sets">＋ 1つずつ作る</button></div><div class="up14" id="sets"></div>
+ <details class="fold" id="gen"><summary>AIに1週間分を組んでもらう</summary><div data-help="gen"></div><form id="f-gen" class="g"><label>週の練習回数<select id="g-n"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label><label>1回の時間<select id="g-t"><option>30分</option><option>60分</option><option selected>90分</option><option>120分</option></select></label>
+ <label>課題<select id="g-w"><option>スタートが遅い</option><option>加速が伸びない</option><option>最高速度が低い</option><option>後半に失速する</option><option>全体を底上げしたい</option></select></label><label>場所<select id="g-p"><option>陸上競技場</option><option>土のグラウンド</option><option>公園・道路</option><option>ジムと屋外</option></select></label>
+ <label class="w">伝えておきたいこと（任意）<input id="g-x" autocomplete="off" placeholder="例：週末に試合、ミニハードルはない"></label><div class="w row"><button class="go" id="g-go">組んでもらう</button><span id="g-s" class="s" aria-live="polite"></span></div></form><div id="plan"></div></details>
+ <div class="row sp up28"><h2 class="m0">メニュー一覧</h2><button data-new="drills">＋ 追加</button></div><div data-help="lib"></div><div id="lib"></div><button class="txt" data-act="restore" id="rst">消した最初のメニューを戻す</button></div>
+ <div id="p-menu-cue" hidden><div class="up12" data-help="cue"></div><button class="go" data-new="cues">＋ 意識を追加</button>
+ <h2>いま意識中</h2><div id="cues"></div><h2>身についた</h2><div id="cues2"></div></div>
+ <div id="p-menu-care" hidden><div id="insight"></div><h2>張り・痛みのマップ</h2><div data-help="body"></div><div id="bwrap"></div><div id="blv" style="min-height:92px;margin-top:10px"></div>
+ <div class="row sp up28"><h2 class="m0">ストレッチタイマー</h2><button class="txt" data-act="care">部位を編集</button></div><div data-help="care"></div><div id="care"><div class="seg" id="careL"></div><div class="row up12"><select class="wauto" id="careS" aria-label="1つの長さ"><option value="20">20秒</option><option value="30" selected>30秒</option><option value="45">45秒</option><option value="60">60秒</option></select><button class="go" id="careGo">始める</button></div></div>
+ <div id="careR" class="empty" style="text-align:center" hidden><div id="careT" style="font-size:20px;font-weight:700"></div><div id="careN"></div><p class="s" id="careX"></p><div class="row center"><button id="careSk">次へ</button><button id="careEnd">終える</button></div></div></div>
+</div></div></section>
+
+<section id="v-club" hidden><div class="band"><div class="in">
+ <div class="hb row sp"><h1>部活</h1><button class="txt" data-go="more">‹ もどる</button></div><div class="seg" id="sub-club" style="margin-block:8px 12px"></div>
+ <div class="row" id="clubbar" style="margin-block:12px"><button id="cl-prev" aria-label="前の部活">←</button><input id="cl-day" type="date" aria-label="部活の日" style="width:auto;flex:1"><button id="cl-next" aria-label="次の部活">→</button></div>
+ <div id="p-club-day"><div data-help="club"></div><div id="clubD"></div></div>
+ <div id="p-club-week" hidden><div data-help="clubweek"></div><div id="clubW"></div></div>
+ <div id="p-club-past" hidden><div id="clubP"></div></div>
+</div></div></section>
+
+<section id="v-weight" hidden><div class="band"><div class="in">
+ <div class="hb row sp"><h1>筋トレ</h1><button class="txt" data-go="more">‹ もどる</button></div><div class="seg" id="sub-weight" style="margin-block:8px 12px"></div>
+ <div class="row" id="liftbar" style="margin-block:12px"><button id="li-prev" aria-label="前の日">←</button><input id="li-day" type="date" aria-label="筋トレの日" style="width:auto;flex:1"><button id="li-next" aria-label="次の日">→</button></div>
+ <div id="p-weight-day"><div data-help="weight"></div><div id="liftD"></div></div>
+ <div id="p-weight-graph" hidden><div id="liftG"></div></div>
+ <div id="p-weight-names" hidden><div id="liftN"></div></div>
+</div></div></section>
+
+<section id="v-menus" hidden><div class="band"><div class="in">
+ <div class="hb row sp"><h1>メニュー一覧</h1><button class="txt" data-act="back">‹ もどる</button></div>
+ <div data-help="menus"></div><div class="row sp"><div class="seg" id="ml-kind"></div><div class="seg" id="ml-span"></div></div>
+ <div class="row sp up12"><button data-listmove="-1" aria-label="前へ">←</button><button class="txt" data-listmove="0" id="ml-range" aria-label="今週にもどる"></button><button data-listmove="1" aria-label="次へ">→</button></div>
+ <div id="ml" class="up12"></div><div id="ml-sets"></div><button class="up28" data-act="listprint">写真・PDFで残す</button>
+</div></div></section>
+
+<section id="v-meet" hidden><div class="band"><div class="in">
+ <div class="hb row sp"><h1>試合</h1><button class="txt" data-act="back">‹ もどる</button></div><div class="seg" id="sub-meet" style="margin-block:8px 16px"></div>
+ <div id="p-meet-day"><div class="row"><button class="go" data-new="meets">＋ 試合</button><button data-new="races">＋ レースの時刻</button></div><h2>これからの試合</h2><div data-help="meets"></div><div id="meets"></div><h2>当日の逆算</h2><div data-help="race"></div><div id="race"></div>
+ <details class="fold"><summary>逆算の手順</summary><div id="steps"></div><button class="up12" data-act="step">＋ 手順</button></details></div>
+ <div id="p-meet-list" hidden><div data-help="list"></div><div class="row"><button class="go" data-act="chk">＋ 持ち物</button><button id="h-re">チェックを全部外す</button></div><div class="up14" id="chk"></div></div>
+ <div id="p-meet-gear" hidden><div data-help="gear"></div><button class="go" data-new="gear">＋ シューズ</button><div class="up14" id="gears"></div></div>
+</div></div></section>
+
+<section id="v-tech" hidden><div class="band"><div class="in">
+ <div class="hb row sp"><h1>技術とドリルの図鑑</h1><button class="txt" data-act="back">‹ もどる</button></div><div data-help="tech"></div><div id="phase"></div>
+ <button class="down12" data-new="drills">＋ 自分の項目を追加</button><input id="q" type="search" placeholder="言葉で探す（例：接地、ハムストリングス）" aria-label="図鑑を検索" autocomplete="off"><div class="seg" id="tags" style="margin-block:10px"></div><div id="tech"></div>
+ <h2>60mに置きかえると</h2>
+ <p>日本陸連の2012〜2013年の100m分析では、最高速度が出る区間は男子で50〜60m、女子で40〜50mが最多でした。60mはほぼ加速と最高速度だけで決まるので、最初の30mの加速と、上体が起きたあとの接地が練習の中心になります。</p>
+ <p>同じ分析と2010年のレース分析のどちらでも、最高速度が高い選手ほど100mの記録が良いという強い関係が出ています。ピッチとストライドの組み合わせは選手ごとに大きく違い、正解は一つではありません。</p>
+  <h2>自分で調べる</h2><ul id="links"></ul>
+</div></div></section>
+</main>
+<nav id="nav" aria-label="画面"></nav><button id="fab" aria-label="追加する" data-act="add">＋</button><div id="rn" role="dialog" aria-modal="true" aria-label="練習を大きく表示" hidden></div><dialog id="dlg" aria-labelledby="dlgt"></dialog><div id="tb" hidden><div class="in row sp"><span id="tbl">レスト</span><b id="tbt"></b><span class="row"><button id="tbp">+30秒</button><button id="tbx">終了</button></span></div></div><div id="toast" role="status" hidden></div>
+
+<!-- 役割ごとのファイル。上から順に読む -->
+<script defer src="base.js?v=8" data-part="base.js"></script>
+<script defer src="schema.js?v=8" data-part="schema.js"></script>
+<script defer src="texts.js?v=8" data-part="texts.js"></script>
+<script defer src="dialogs.js?v=8" data-part="dialogs.js"></script>
+<script defer src="records.js?v=8" data-part="records.js"></script>
+<script defer src="training.js?v=8" data-part="training.js"></script>
+<script defer src="condition.js?v=8" data-part="condition.js"></script>
+<script defer src="timer.js?v=8" data-part="timer.js"></script>
+<script defer src="video.js?v=8" data-part="video.js"></script>
+<script defer src="meet.js?v=8" data-part="meet.js"></script>
+<script defer src="club.js?v=8" data-part="club.js"></script>
+<script defer src="menulist.js?v=8" data-part="menulist.js"></script>
+<script defer src="weight.js?v=8" data-part="weight.js"></script>
+<script defer src="look.js?v=8" data-part="look.js"></script>
+<script defer src="sheet.js?v=8" data-part="sheet.js"></script>
+<script defer src="app.js?v=8" data-part="app.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.error(e)));
+  navigator.serviceWorker.addEventListener('message', e => {
+    if (e.data === 'updated') window.offerReload?.();
+  });
+}
+</script>
+</body>
+</html>

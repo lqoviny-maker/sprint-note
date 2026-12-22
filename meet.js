@@ -1,0 +1,192 @@
+'use strict';
+/* meet.js
+ * 試合：日程、当日の逆算、持ち物、シューズ
+ */
+const upcomingMeets = () =>
+  listDocs('meets')
+    .filter(m => m.date >= todayISO())
+    .sort((a, b) => a.date.localeCompare(b.date));
+const daysLeft = m => Math.round((parseDate(m.date) - parseDate(todayISO())) / 864e5);
+function drawMeets() {
+  const nx = upcomingMeets();
+  setHtml(
+    byId('meets'),
+    nx.length
+      ? nx
+          .map(
+            m =>
+              `<div class="item row sp"><span><b>${escapeHtml(m.name)}</b><br><span class="s">${formatDate(m.date)}　${escapeHtml(m.dist)}　あと${daysLeft(m)}日${m.memo ? '<br>' + escapeHtml(m.memo) : ''}</span></span><span class="nw"><button class="txt" data-edit="meets/${m.id}">編集</button><button class="txt" data-remove="meets/${m.id}">削除</button></span></div>`,
+          )
+          .join('')
+      : '<p class="empty">試合を登録すると、残り日数が今日の画面に出ます。</p>',
+  );
+}
+const raceSteps = () => store.settings.main?.steps?.map(x => [x.m, x.t]) || DEFAULT_STEPS;
+const clockTime = n => {
+  n = ((n % 1440) + 1440) % 1440;
+  return Math.floor(n / 60) + ':' + pad2(n % 60);
+};
+const minutesOfDay = t => {
+  const [a, b] = t.split(':').map(Number);
+  return a * 60 + b;
+};
+let raceAlarmOn = false;
+const firedAlarms = new Set();
+const racePlan = r =>
+  [...raceSteps(), [r.call, '招集'], [0, 'レース開始']]
+    .map(([m, t]) => ({ m, t, at: minutesOfDay(r.time) - m }))
+    .sort((a, b) => a.at - b.at);
+const minutesNow = () => {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+};
+function drawRace() {
+  const l = listDocs('races')
+      .filter(r => r.date >= todayISO())
+      .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)),
+    n = minutesNow();
+  setHtml(
+    byId('race'),
+    l.length
+      ? `<button id="al" data-act="alarm" aria-pressed="${raceAlarmOn}" class="${raceAlarmOn ? 'go' : ''}">${raceAlarmOn ? '音のお知らせ：オン' : '時刻に音で知らせる'}</button>` +
+          l
+            .map(r => {
+              const p = racePlan(r),
+                td = r.date === todayISO(),
+                nx = td ? p.find(x => x.at > n) : null;
+              return `<div style="margin-block:18px"><div class="row sp"><h2 class="m0">${escapeHtml(r.name)}　${escapeHtml(r.time)}</h2><span class="nw"><button class="txt" data-edit="races/${r.id}">編集</button><button class="txt" data-remove="races/${r.id}">削除</button></span></div><p class="s">${formatDate(r.date)}${nx ? `　次は「${escapeHtml(nx.t)}」まであと${nx.at - n >= 60 ? Math.floor((nx.at - n) / 60) + '時間' : ''}${(nx.at - n) % 60}分` : ''}</p>${p.map(x => `<div class="item row ${td && x.at <= n ? 'past' : ''}"><span class="clock">${clockTime(x.at)}</span><span class="grow">${x === nx ? `<b>${escapeHtml(x.t)}</b>` : escapeHtml(x.t)}</span><span class="s">${x.m ? x.m + '分前' : ''}</span></div>`).join('')}</div>`;
+            })
+            .join('')
+      : '<p class="empty">レースの開始時刻を入れると、アップから招集までの時刻を逆算します。</p>',
+  );
+  setHtml(
+    byId('steps'),
+    raceSteps()
+      .map(
+        (x, i) =>
+          `<div class="item row sp"><span>${x[0]}分前　${escapeHtml(x[1])}</span><span class="nw"><button class="txt" data-stepedit="${i}">編集</button><button class="txt" data-stepremove="${i}">削除</button></span></div>`,
+      )
+      .join(''),
+  );
+}
+/* 時計は必要なときだけ動かす：今日のレースの逆算を見ているとき、または音のお知らせがオンのとき */
+let raceClock = 0;
+const isRaceClockNeeded = () => {
+  const dates = listDocs('races').map(r => r.date),
+    today = todayISO();
+  return raceAlarmOn
+    ? dates.some(d => d >= today)
+    : !document.hidden && currentView === 'meet' && activeTabs.meet === 'day' && dates.includes(today);
+};
+function syncRaceClock() {
+  const needed = isRaceClockNeeded();
+  if (needed === !!raceClock) return;
+  clearInterval(raceClock);
+  raceClock = needed ? setInterval(tickRaceClock, 1e4) : 0;
+}
+document.addEventListener('visibilitychange', () => {
+  if (raceClock && !document.hidden) tickRaceClock();
+  else if (!document.hidden && currentView === 'meet') drawRace();
+  syncRaceClock();
+});
+function tickRaceClock() {
+  if (currentView === 'meet' && activeTabs.meet === 'day' && !document.activeElement?.matches('input'))
+    drawRace();
+  if (raceAlarmOn)
+    listDocs('races')
+      .filter(r => r.date === todayISO())
+      .forEach(r =>
+        racePlan(r).forEach(x => {
+          const k = r.id + x.m + x.t;
+          if (x.at === minutesNow() && !firedAlarms.has(k)) {
+            firedAlarms.add(k);
+            beep();
+            speakText(x.t + 'の時間です');
+            showToast(clockTime(x.at) + '　' + x.t);
+          }
+        }),
+      );
+  syncRaceClock();
+}
+const checklist = () => store.check.main?.items || DEFAULT_CHECKLIST.map(t => ({ t, d: false }));
+const saveChecklist = items => saveDoc('check', 'main', { items });
+function drawChecklist() {
+  const l = checklist(),
+    n = l.filter(x => x.d).length;
+  setHtml(
+    byId('chk'),
+    `<p>${n} / ${l.length} 準備できました</p>` +
+      l
+        .map(
+          (x, i) =>
+            `<div class="item row sp"><label class="chk grow"><input type="checkbox" data-check="${i}" ${x.d ? 'checked' : ''}><span class="${x.d ? 'done' : ''} m0">${escapeHtml(x.t)}</span></label><span class="nw"><button class="txt" data-checkedit="${i}">編集</button><button class="txt" data-checkremove="${i}">削除</button></span></div>`,
+        )
+        .join(''),
+  );
+}
+byId('h-re').onclick = () => saveChecklist(checklist().map(x => ({ ...x, d: false })));
+const monthsSince = d => {
+  const a = parseDate(d),
+    b = new Date();
+  return Math.max(
+    0,
+    (b.getFullYear() - a.getFullYear()) * 12 +
+      b.getMonth() -
+      a.getMonth() -
+      (b.getDate() < a.getDate() ? 1 : 0),
+  );
+};
+function drawGear() {
+  const l = listDocs('gear').sort((a, b) => b.from.localeCompare(a.from));
+  setHtml(
+    byId('gears'),
+    l.length
+      ? l
+          .map(g => {
+            const m = monthsSince(g.from),
+              due = g.wear === WEAR_LEVELS[2] || (g.limit && m >= g.limit);
+            return `<div class="item"><div class="row sp"><h3>${escapeHtml(g.name)}</h3><span class="nw"><button class="txt" data-edit="gear/${g.id}">編集</button><button class="txt" data-remove="gear/${g.id}">削除</button></span></div><p class="s">${escapeHtml(g.kind)}　使用${m}か月${g.limit ? `（目安${g.limit}か月）` : ''}${g.memo ? '　' + escapeHtml(g.memo) : ''}</p><p>ピン ${escapeHtml(g.pin || '未記入')}${g.pin ? 'mm' : ''}　減り具合：${escapeHtml(g.wear)}</p>${due ? '<p class="warn">買い替えの時期です。</p>' : ''}</div>`;
+          })
+          .join('')
+      : '<p class="empty">スパイクやシューズを登録すると、使用期間とピンの長さを確認できます。</p>',
+  );
+}
+
+addView('meet', {
+  tabs: [
+    [
+      'day',
+      '日程',
+      () => {
+        drawRace();
+        drawMeets();
+      },
+    ],
+    ['list', '持ち物', drawChecklist],
+    ['gear', 'スパイク', drawGear],
+  ],
+});
+ACTIONS.alarm = () => {
+  raceAlarmOn = !raceAlarmOn;
+  unlockAudio();
+  if (raceAlarmOn) beep(1);
+  drawRace();
+  syncRaceClock();
+};
+onClick('stepedit', i => openStepEditor(+i));
+onClick('checkedit', i => openChecklistEditor(+i));
+onClick('stepremove', i =>
+  deleteWithUndo(() =>
+    saveSettings({
+      steps: raceSteps()
+        .filter((_, k) => k != i)
+        .map(([m, t]) => ({ m, t })),
+    }),
+  ),
+);
+onClick('checkremove', i => deleteWithUndo(() => saveChecklist(checklist().filter((_, k) => k != i))));
+onChange('check', (i, el) =>
+  saveChecklist(checklist().map((x, k) => (k == i ? { ...x, d: el.checked } : x))),
+);
+
+fileReady('meet.js', '2026-12-22b');

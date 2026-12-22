@@ -1,0 +1,145 @@
+'use strict';
+/* menulist.js
+ * メニュー一覧：部活と自主練を、週ごと・月ごとに並べて見る
+ */
+let listKind = 'all';
+let listWeeks = 1;
+let listFrom = null; // 見ている週の月曜日
+const mondayOf = d => dayAgo((parseDate(d).getDay() + 6) % 7, d);
+const ownItems = d => sessionOf(d).items.filter(m => m.src !== 'club');
+const clubBlock = d => {
+  const c = clubOf(d);
+  // 過ぎた日は、書いたものがあるときだけ出す
+  if (!store.club[d] && (d < todayISO() || !clubSlotsOf(d).length)) return '';
+  if (c.off) return '<div class="mb"><span class="tag club">部活</span> 休み</div>';
+  const menus = clubMenus(c),
+    common = menus.find(x => !x[0]),
+    groups = menus.filter(x => x[0]);
+  return `<button class="mb" data-clubopen="${d}"><span class="tag club">部活</span> <span class="s">${escapeHtml(clubHeadText(c))}${c.hard ? `　キツさ ${c.hard}` : ''}</span>${common ? `<span class="prewrap block">${escapeHtml(common[1])}</span>` : ''}${groups.length ? `<span class="cols">${groups.map(([g, t]) => `<span><b class="block">${escapeHtml(g)}</b><span class="prewrap">${escapeHtml(t)}</span></span>`).join('')}</span>` : ''}${menus.length ? '' : '<span class="s block">メニュー未定</span>'}</button>`;
+};
+const liftBlock = d =>
+  liftOf(d).items.length
+    ? `<button class="mb" data-liftopen="${d}"><span class="tag lift">筋トレ</span> <span class="s">${liftHeadText(d)}</span>${
+        liftSummaryHtml(d) ||
+        liftOf(d)
+          .items.map(x => `<span class="block">${escapeHtml(x.name)}</span>`)
+          .join('')
+      }</button>`
+    : '';
+const ownBlock = d => {
+  const items = ownItems(d),
+    lines = l =>
+      l.map(m => `<span class="block"><b>${escapeHtml(m.name)}</b>　${escapeHtml(m.detail)}</span>`).join('');
+  if (items.length)
+    return `<button class="mb" data-day="${d}"><span class="tag own">自主練</span>${lines(items)}</button>`;
+  // これからの日は、曜日を決めたメニュー表を予定として出す
+  const plan =
+    d >= todayISO()
+      ? sortedSets().filter(t => t.wd !== '' && +t.wd === parseDate(d).getDay() && t.items.length)
+      : [];
+  return plan
+    .map(
+      t =>
+        `<button class="mb plan" data-day="${d}"><span class="tag own">自主練</span> <span class="s">予定　${escapeHtml(t.name)}</span>${lines(t.items)}</button>`,
+    )
+    .join('');
+};
+function drawMenuList() {
+  listFrom ??= mondayOf(todayISO());
+  const last = dayAgo(-(listWeeks * 7 - 1), listFrom),
+    days = Array.from({ length: listWeeks * 7 }, (_, i) => dayAgo(-i, listFrom)),
+    rows = days
+      .map(d => [
+        d,
+        [
+          ['club', clubBlock],
+          ['own', ownBlock],
+          ['lift', liftBlock],
+        ]
+          .filter(([k]) => listKind === 'all' || listKind === k)
+          .map(([, draw]) => draw(d))
+          .join(''),
+      ])
+      .filter(([, html]) => html || listWeeks === 1),
+    pick = (name, list, now) =>
+      list
+        .map(([k, t]) => `<button data-${name}="${k}" aria-pressed="${k === String(now)}">${t}</button>`)
+        .join('');
+  setHtml(
+    byId('ml-kind'),
+    pick(
+      'listkind',
+      [
+        ['all', 'すべて'],
+        ['club', '部活'],
+        ['own', '自主練'],
+        ['lift', '筋トレ'],
+      ],
+      listKind,
+    ),
+  );
+  setHtml(
+    byId('ml-span'),
+    pick(
+      'listweeks',
+      [
+        ['1', '1週間'],
+        ['4', '4週間'],
+      ],
+      listWeeks,
+    ),
+  );
+  byId('ml-range').textContent = shortDate(listFrom) + '〜' + shortDate(last);
+  setHtml(
+    byId('ml'),
+    rows
+      .map(([d, html]) => {
+        const x = parseDate(d);
+        return `<div class="mr ${d === todayISO() ? 'now' : ''}"><div class="md"><b>${WEEKDAYS[x.getDay()]}</b><span class="s">${x.getMonth() + 1}/${x.getDate()}</span></div><div>${html || '<span class="s">なし</span>'}</div></div>`;
+      })
+      .join('') || '<p class="empty">この期間のメニューはまだありません。</p>',
+  );
+  const sets = listKind === 'club' || listKind === 'lift' ? [] : sortedSets().filter(t => t.items.length);
+  setHtml(
+    byId('ml-sets'),
+    sets.length
+      ? `<h2>自主練のメニュー表</h2>${sets
+          .map(
+            t =>
+              `<h3 class="up18">${t.wd !== '' ? WEEKDAYS[t.wd] + '曜　' : ''}${escapeHtml(t.name)}</h3><table class="mtab"><thead><tr><th>種目</th><th>内容</th><th>本数</th><th>レスト</th></tr></thead><tbody>${t.items
+                .map(m => {
+                  const e = effectiveSets(m),
+                    q = parseMenuDetail(m.detail);
+                  return `<tr><td>${escapeHtml(m.name)}</td><td>${escapeHtml(m.detail)}</td><td>${(m.n ?? q.n) ? e.n : ''}</td><td>${isCombo(e) || (m.r ?? q.r) ? restText(m) : ''}</td></tr>`;
+                })
+                .join('')}</tbody></table>`,
+          )
+          .join('')}`
+      : '',
+  );
+}
+addView('menus', { draw: drawMenuList });
+function openMenuList(kind) {
+  listKind = kind;
+  listFrom = mondayOf(kind === 'club' ? clubDay : todayISO());
+  showView('menus');
+}
+onClick('menulist', openMenuList);
+onClick('listkind', k => {
+  listKind = k;
+  render();
+});
+onClick('listweeks', n => {
+  listWeeks = +n;
+  render();
+});
+onClick('listmove', n => {
+  listFrom = +n ? dayAgo(-n * 7 * listWeeks, listFrom) : mondayOf(todayISO());
+  render();
+});
+ACTIONS.listprint = () => {
+  sheetKind = ['club', 'lift'].includes(listKind) ? listKind : listKind === 'own' ? 'menu' : 'all';
+  showView('view');
+};
+
+fileReady('menulist.js', '2026-12-22g');

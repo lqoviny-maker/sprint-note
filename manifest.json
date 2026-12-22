@@ -1,0 +1,15 @@
+{
+  "name": "スプリントノート",
+  "short_name": "スプリント",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "lang": "ja",
+  "background_color": "#0e0f11",
+  "theme_color": "#14284f",
+  "icons": [
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-round.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -116,7 +116,7 @@ function drawFilter() {
     ]
       .map(
         ([k, t]) =>
-          `<label>${t}<select data-filter="${k}"><option value="">すべて</option>${[...new Set([...u(k), ...(recordFilter[k] ? [recordFilter[k]] : [])])].map(x => `<option ${recordFilter[k] === x ? 'selected' : ''}>${escapeHtml(x)}</option>`).join('')}</select></label>`,
+          `<label>${t}${k === 'sky' ? '<button type="button" class="txt" data-act="skies">編集</button>' : ''}<select data-filter="${k}"><option value="">すべて</option>${[...new Set([...u(k), ...(recordFilter[k] ? [recordFilter[k]] : [])])].map(x => `<option ${recordFilter[k] === x ? 'selected' : ''}>${escapeHtml(x)}</option>`).join('')}</select></label>`,
       )
       .join(''),
   );
@@ -711,6 +711,7 @@ onClick('event', d => {
   setCurrentEvent(d);
   render();
 });
+/* 天気の言葉は、絞り込みの下で直せる */
 onClick('quickfilter', v => {
   const [key, value] = v.split('/');
   if (!key) Object.keys(recordFilter).forEach(k => (recordFilter[k] = ''));
@@ -731,4 +732,4 @@ onSubmit('rqf', async () => {
   render();
 });
 
-fileReady('records.js', '2026-12-22i');
+fileReady('records.js', '2026-12-22j');

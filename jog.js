@@ -5,6 +5,7 @@
  * store.runs  1回1件。{ date, km 距離, sec 合計時間, walk 歩いた秒, rest 休んだ秒,
  *                      marks [{ m 何分の時点, t どうキツかったか }], hard 1〜10, text 内容, at }
  * 合計時間は、始めから終わりまで（歩き・休憩も入れた時間）。
+ * 項目（走る・歩く・休憩など）ごとにスタート・ストップ・リセットがあり、押すまで始まらない。
  * 計測の途中は、閉じても続きから計れるように、端末（localStorage）に置く。位置そのものは残さない。
  */
 const JOG_KEY = 'sprint-run';
@@ -47,13 +48,32 @@ const isBestJog = r => {
 const marksText = r => r.marks.map(x => `${x.m}分${x.t ? ' ' + x.t : ''}`).join('、');
 
 /* ---- その場で計る ---- */
-let activeJog = null; // { parts: [{ k, at }], marks, gps, km, end }
+/* 計る項目。名前も数も自由に変えられる。k は、走り・歩き・休憩のどれとして数えるか */
+const DEFAULT_JOG_ITEMS = [
+  { id: 'run', n: '走る', k: 'run' },
+  { id: 'walk', n: '歩く', k: 'walk' },
+  { id: 'rest', n: '休憩', k: 'rest' },
+];
+const jogItems = () => {
+  const l = (store.settings.main?.jogItems || []).filter(x => x?.id && x.n && JOG_STATES[x.k]);
+  return l.length ? l : DEFAULT_JOG_ITEMS;
+};
+let activeJog = null; // { at 始めた時刻, times { 項目: { sec, from 動いていれば始めた時刻 } }, marks, km }
 let jogClock = 0,
   jogWatch = null,
   jogPoint = null;
 try {
   activeJog = JSON.parse(localStorage.getItem(JOG_KEY));
-  if (!activeJog?.parts?.length) activeJog = null;
+  // 前の版で計っている途中だったものは、止めた状態で引き継ぐ
+  if (activeJog?.parts) {
+    const times = {};
+    activeJog.parts.forEach((x, i, l) => {
+      const until = l[i + 1]?.at ?? activeJog.end ?? Date.now();
+      times[x.k] = { sec: (times[x.k]?.sec || 0) + Math.max(0, until - x.at) / 1e3, from: null };
+    });
+    activeJog = { at: activeJog.parts[0].at, times, marks: activeJog.marks || [], km: activeJog.km || 0 };
+  }
+  if (!activeJog?.times) activeJog = null;
 } catch (err) {
   logError('jog', err);
 }
@@ -65,13 +85,15 @@ function keepJog() {
     logError('jog', err);
   }
 }
-/* 状態ごとの秒数。時刻の差で数えるので、画面が消えていてもずれない */
+/* 時刻の差で数えるので、画面が消えていてもずれない */
+const jogItemSeconds = id => {
+  const x = activeJog?.times[id];
+  return x ? x.sec + (x.from ? Math.max(0, Date.now() - x.from) / 1e3 : 0) : 0;
+};
+const runningJogItem = () => jogItems().find(x => activeJog?.times[x.id]?.from);
 function jogTotals() {
-  const o = { run: 0, walk: 0, rest: 0 },
-    end = activeJog.end || Date.now();
-  activeJog.parts.forEach(
-    (x, i) => (o[x.k] += Math.max(0, (activeJog.parts[i + 1]?.at ?? end) - x.at) / 1e3),
-  );
+  const o = { run: 0, walk: 0, rest: 0 };
+  jogItems().forEach(x => (o[x.k] += jogItemSeconds(x.id)));
   return { ...o, all: o.run + o.walk + o.rest };
 }
 const canUseGps = () => IS_STANDALONE && !!navigator.geolocation;
@@ -83,13 +105,13 @@ const metresBetween = (a, b) => {
   return 12742e3 * Math.asin(Math.sqrt(h));
 };
 function onJogPosition(p) {
-  if (!activeJog || activeJog.end) return;
-  activeJog.gpsError = '';
+  const item = runningJogItem();
+  if (!item) return;
+  jogGpsError = '';
   const now = { lat: p.coords.latitude, lon: p.coords.longitude, at: Date.now() };
   // 誤差が大きい位置は使わない
   if (p.coords.accuracy > 35) return;
-  const resting = activeJog.parts.at(-1).k === 'rest';
-  if (!jogPoint || resting) return void (jogPoint = now);
+  if (!jogPoint || item.k === 'rest') return void (jogPoint = now);
   const m = metresBetween(jogPoint, now),
     sec = (now.at - jogPoint.at) / 1e3;
   // 止まっているときの細かいゆれと、ありえない速さの飛びは数えない
@@ -102,6 +124,8 @@ function onJogPosition(p) {
   if (Math.floor(activeJog.km) > before)
     speakText(`${Math.floor(activeJog.km)}キロ。${spanText(jogTotals().all)}`);
 }
+let jogGpsError = '';
+const usesGps = () => canUseGps() && !!store.settings.main?.gps;
 function startGps() {
   if (jogWatch != null || !canUseGps()) return;
   jogPoint = null;
@@ -109,7 +133,7 @@ function startGps() {
     onJogPosition,
     err => {
       if (!activeJog) return;
-      activeJog.gpsError =
+      jogGpsError =
         err.code === 1
           ? '位置情報が許可されていません。距離は終わったあとに入れてください'
           : '位置を読み取れません。空が見える所で続けてください';
@@ -123,7 +147,7 @@ function stopGps() {
   jogWatch = null;
   jogPoint = null;
 }
-const jogRunning = () => !!activeJog && !activeJog.end;
+const jogRunning = () => !!runningJogItem();
 function syncJogClock() {
   const needed = jogRunning() && currentView === 'jog' && activeTabs.jog === 'go' && !document.hidden;
   if (needed === !!jogClock) return;
@@ -131,102 +155,219 @@ function syncJogClock() {
   jogClock = needed ? setInterval(drawJogDigits, 500) : 0;
 }
 function drawJogDigits() {
-  if (!activeJog || !byId('jgT')) return;
+  if (!byId('jgT')) return;
   const t = jogTotals();
   byId('jgT').textContent = clockText(t.all);
-  for (const k in JOG_STATES) byId('jg-' + k).textContent = clockText(t[k]);
+  jogItems().forEach(
+    x => byId('jg-' + x.id) && (byId('jg-' + x.id).textContent = clockText(jogItemSeconds(x.id))),
+  );
   if (byId('jgK')) {
-    byId('jgK').textContent = activeJog.km.toFixed(2);
-    byId('jgP').textContent = activeJog.km > 0.05 ? clockText((t.run + t.walk) / activeJog.km) : '--';
+    const km = activeJog?.km || 0;
+    byId('jgK').textContent = km.toFixed(2);
+    byId('jgP').textContent = km > 0.05 ? clockText((t.run + t.walk) / km) : '--';
   }
 }
 function drawJogGo() {
-  const last = jogList().at(-1);
-  if (!activeJog) {
-    setHtml(
-      byId('jogG'),
-      `<div class="card soft"><b class="cltime">${last ? (last.date === todayISO() ? '今日走りました' : `前回から ${daysBetween(last.date, todayISO())}日`) : 'まだ記録がありません'}</b>${last ? `<p class="s m0">${shortDate(last.date)}　${kmText(last.km)}　${clockText(last.sec)}　${paceText(paceOf(last))}</p>` : '<p class="s m0">スタートを押して計るか、走ったあとに入れてください。</p>'}</div>
- ${canUseGps() ? `<label class="chk up14"><input type="checkbox" data-joggps="1" ${store.settings.main?.gps ? 'checked' : ''}><span class="m0"><b>距離をGPSで計る</b><br><span class="s">画面をつけたままにすると、距離も数えます。画面を消している間は計れません。</span></span></label>` : ''}
- <button class="go w100 bigbtn up14" data-act="jogstart">スタート</button>
- <button class="w100 up10" data-act="jogadd">走ったあとに入れる</button>`,
-    );
-    return syncJogClock();
-  }
-  const k = activeJog.parts.at(-1).k,
-    ended = !!activeJog.end;
+  const last = jogList().at(-1),
+    now = runningJogItem(),
+    started = jogTotals().all > 0 || !!now,
+    marks = activeJog?.marks || [];
   setHtml(
     byId('jogG'),
-    `<div class="ck"><div class="s">${ended ? '計測は終わっています。保存してください' : JOG_STATES[k] + '　計測中'}</div><div id="jgT"></div></div>
- ${activeJog.gps ? `<div class="nums"><div>距離（km）<b id="jgK"></b></div><div>1kmあたり<b id="jgP"></b></div></div>${activeJog.gpsError ? `<p class="warn">${activeJog.gpsError}</p>` : ''}` : ''}
- <div class="jogs">${Object.entries(JOG_STATES)
-   .map(
-     ([key, t]) =>
-       `<button data-jogstate="${key}" aria-pressed="${key === k && !ended}" ${ended ? 'disabled' : ''}>${t}<b id="jg-${key}"></b></button>`,
-   )
+    `${
+      started
+        ? ''
+        : `<div class="card soft"><b class="cltime">${last ? (last.date === todayISO() ? '今日走りました' : `前回から ${daysBetween(last.date, todayISO())}日`) : 'まだ記録がありません'}</b>${last ? `<p class="s m0">${shortDate(last.date)}　${kmText(last.km)}　${clockText(last.sec)}　${paceText(paceOf(last))}</p>` : '<p class="s m0">項目の「スタート」を押すと計り始めます。</p>'}</div>`
+    }
+ <div class="ck"><div class="s">${now ? escapeHtml(now.n) + '　計測中' : started ? 'ストップ中' : '合計時間'}</div><div id="jgT"></div></div>
+ ${usesGps() ? `<div class="nums"><div>距離（km）<b id="jgK"></b></div><div>1kmあたり<b id="jgP"></b></div></div>${jogGpsError ? `<p class="warn">${jogGpsError}</p>` : ''}` : ''}
+ <div>${jogItems()
+   .map(x => {
+     const on = now?.id === x.id,
+       sec = jogItemSeconds(x.id);
+     return `<div class="jrow ${on ? 'on' : ''}" data-id="jrow-${x.id}"><button class="txt" data-jogitem="${x.id}" aria-label="${escapeHtml(x.n)}を編集">${escapeHtml(x.n)}<small>編集</small></button><b id="jg-${x.id}"></b><button class="${on ? '' : 'go'}" data-jogtoggle="${x.id}">${on ? 'ストップ' : sec ? '再開' : 'スタート'}</button><button data-jogreset="${x.id}" ${sec || on ? '' : 'disabled'}>リセット</button></div>`;
+   })
    .join('')}</div>
- ${ended ? '' : '<button class="w100 bigbtn up10" data-act="jogmark">今キツい</button>'}
- ${activeJog.marks.length ? `<p class="s up8 m0">キツかった時点：${activeJog.marks.map(x => x.m + '分').join('、')}</p>` : ''}
- <button class="go w100 bigbtn up10" data-act="jogend">${ended ? '保存する' : '終える'}</button>
- <div class="row sp up6">${ended ? '<button class="txt" data-act="jogresume">計測を続ける</button>' : '<span></span>'}<button class="txt" data-act="jogcancel">中止して消す</button></div>`,
+ <div class="row sp"><button class="txt" data-act="jogitemadd">＋ 項目を足す</button>${started ? '<button class="txt" data-act="jogresetall">全部リセット</button>' : ''}</div>
+ ${
+   started
+     ? `<div class="row up6"><button class="bigbtn" style="flex:1" data-act="jogmark">今キツい</button><button class="txt" data-act="jogmarkadd">＋ 時点を足す</button></div>
+ ${marks.map((x, i) => `<div class="item row sp" data-id="jmark-${i}"><span class="grow200"><b>${x.m}分</b>　${escapeHtml(x.t)}</span><span class="nw"><button class="txt" data-jogmarkedit="${i}">編集</button><button class="txt" data-jogmarkremove="${i}">削除</button></span></div>`).join('')}
+ <button class="go w100 bigbtn up14" data-act="jogend">終えて保存する</button>
+ <button class="txt up6" data-act="jogcancel">中止して消す</button>`
+     : `${canUseGps() ? `<label class="chk up14"><input type="checkbox" data-joggps="1" ${store.settings.main?.gps ? 'checked' : ''}><span class="m0"><b>距離をGPSで計る</b><br><span class="s">画面をつけたままにすると、距離も数えます。画面を消している間は計れません。</span></span></label>` : ''}<button class="w100 up14" data-act="jogadd">走ったあとに入れる</button>`
+ }`,
   );
   drawJogDigits();
   syncJogClock();
 }
-Object.assign(ACTIONS, {
-  jogstart: () => {
-    const gps = canUseGps() && !!store.settings.main?.gps;
-    unlockAudio();
-    activeJog = { parts: [{ k: 'run', at: Date.now() }], marks: [], gps, km: 0, end: null };
+/* 動いている項目を止めて、そこまでの時間をためる */
+function stopJogItem() {
+  const x = runningJogItem();
+  if (!x) return;
+  activeJog.times[x.id] = { sec: jogItemSeconds(x.id), from: null };
+  stopGps();
+  keepJog();
+  keepAwake(false);
+}
+function startJogItem(id) {
+  // 同時に2つは動かない。別の項目が動いていたら、そちらを止める
+  stopJogItem();
+  activeJog ??= { at: Date.now(), times: {}, marks: [], km: 0 };
+  activeJog.times[id] = { sec: activeJog.times[id]?.sec || 0, from: Date.now() };
+  keepJog();
+  unlockAudio();
+  keepAwake(true);
+  if (usesGps()) startGps();
+}
+/* 計測の途中の操作を、直後だけ元に戻せるようにする */
+function changeJog(fn, message) {
+  const before = JSON.stringify(activeJog);
+  fn();
+  if (activeJog && !activeJog.marks.length && !Object.values(activeJog.times).some(x => x.sec || x.from))
+    activeJog = null;
+  keepJog();
+  render();
+  showToast(message);
+  clearTimeout(toastTimer);
+  const b = document.createElement('button');
+  b.textContent = '元に戻す';
+  b.onclick = () => {
+    stopJogItem();
+    activeJog = JSON.parse(before);
+    if (jogRunning()) {
+      keepAwake(true);
+      if (usesGps()) startGps();
+    }
     keepJog();
-    keepAwake(true);
-    if (gps) startGps();
     render();
-  },
+    showToast('元に戻しました');
+  };
+  byId('toast').append(b);
+  toastTimer = setTimeout(() => (byId('toast').hidden = true), 7000);
+}
+const forgetJogItem = id => {
+  if (runningJogItem()?.id === id) stopJogItem();
+  if (activeJog) delete activeJog.times[id];
+};
+onClick('jogtoggle', id => {
+  if (runningJogItem()?.id === id) stopJogItem();
+  else startJogItem(id);
+  render();
+});
+onClick('jogreset', id =>
+  changeJog(() => forgetJogItem(id), jogItems().find(x => x.id === id).n + 'を0にもどしました'),
+);
+function openJogItem(id) {
+  const x = jogItems().find(y => y.id === id),
+    sec = id ? Math.round(jogItemSeconds(id)) : 0;
+  openForm(
+    id ? '項目を編集' : '項目を足す',
+    [
+      ['n', '名前', 'text', 'ウォーミングアップ'],
+      [
+        'k',
+        'どの時間に数えるか',
+        'sel',
+        [
+          ['run', '走り'],
+          ['walk', '歩き'],
+          ['rest', '休憩'],
+        ],
+      ],
+      ['m', '今の時間（分）', 'num', '0'],
+      ['s', '（秒）', 'num', '0'],
+    ],
+    { n: x?.n, k: x?.k || 'run', m: Math.floor(sec / 60), s: sec % 60 },
+    async v => {
+      const time = Math.round((parseNumber(v.m) || 0) * 60 + (parseNumber(v.s) || 0));
+      if (!v.n) return '名前を入れてください';
+      if (!(time >= 0 && time < 864e2)) return '時間を数字で入れてください';
+      const key = id || newId(),
+        next = { id: key, n: v.n.slice(0, 20), k: v.k },
+        list = jogItems();
+      if (!(await saveSettings({ jogItems: id ? list.map(y => (y.id === id ? next : y)) : [...list, next] })))
+        return false;
+      if (time !== sec) {
+        const running = runningJogItem()?.id === key;
+        activeJog ??= { at: Date.now() - time * 1e3, times: {}, marks: [], km: 0 };
+        activeJog.times[key] = { sec: time, from: running ? Date.now() : null };
+        keepJog();
+      }
+      render();
+    },
+    id &&
+      jogItems().length > 1 &&
+      (() => {
+        forgetJogItem(id);
+        keepJog();
+        saveSettings({ jogItems: jogItems().filter(y => y.id !== id) });
+      }),
+  );
+}
+onClick('jogitem', id => openJogItem(id));
+function openJogMark(i) {
+  const x = i == null ? { m: Math.round(jogTotals().all / 6) / 10, t: '' } : activeJog.marks[i];
+  openForm(
+    'キツかった時点',
+    [
+      ['m', '何分の時点', 'num', '12'],
+      ['t', 'どうキツかったか', 'text', '息が上がった'],
+    ],
+    x,
+    v => {
+      const m = parseNumber(v.m);
+      if (!(m >= 0 && m < 1440)) return '何分かを数字で入れてください';
+      const mark = { m: Math.round(m * 10) / 10, t: v.t.slice(0, 100) };
+      activeJog.marks = [...activeJog.marks.filter((_, k) => k !== i), mark].sort((a, b) => a.m - b.m);
+      keepJog();
+      render();
+    },
+  );
+}
+onClick('jogmarkedit', i => openJogMark(+i));
+onClick('jogmarkremove', i => changeJog(() => activeJog.marks.splice(+i, 1), '削除しました'));
+Object.assign(ACTIONS, {
+  jogitemadd: () => openJogItem(),
+  jogmarkadd: () => openJogMark(),
+  jogresetall: () =>
+    changeJog(() => {
+      stopJogItem();
+      activeJog.times = {};
+      activeJog.marks = [];
+      activeJog.km = 0;
+    }, '全部0にもどしました'),
   jogmark: () => {
     const m = Math.round(jogTotals().all / 6) / 10;
     activeJog.marks.push({ m, t: '' });
     keepJog();
     render();
-    showToast(m + '分の時点を残しました。くわしくは終わったあとに書けます');
+    showToast(m + '分の時点を残しました。「編集」で言葉も足せます');
   },
   jogend: () => {
-    if (!activeJog.end) {
-      activeJog.end = Date.now();
-      stopGps();
-      keepJog();
-      keepAwake(false);
-      render();
-    }
+    stopJogItem();
+    render();
     const t = jogTotals();
     openJogForm(null, {
-      date: toISODate(new Date(activeJog.parts[0].at)),
+      date: toISODate(new Date(activeJog.at)),
       km: activeJog.km > 0.05 ? Math.round(activeJog.km * 100) / 100 : null,
       sec: Math.round(t.all),
       walk: Math.round(t.walk),
       rest: Math.round(t.rest),
       marks: activeJog.marks,
+      // 自分で足した項目があるときだけ、項目ごとの時間も残す
+      items: jogItems().some((x, i) => x.n !== DEFAULT_JOG_ITEMS[i]?.n)
+        ? jogItems()
+            .map(x => ({ n: x.n, sec: Math.round(jogItemSeconds(x.id)) }))
+            .filter(x => x.sec)
+        : [],
     });
   },
-  jogresume: () => {
-    // 止めていた間は、休憩として数える
-    const k = activeJog.parts.at(-1).k;
-    activeJog.parts.push({ k: 'rest', at: activeJog.end }, { k, at: Date.now() });
-    activeJog.end = null;
-    keepJog();
-    keepAwake(true);
-    if (activeJog.gps) startGps();
-    render();
-  },
-  jogcancel: () => {
-    openDialog(
-      dialogHead('計測を消しますか', 'やめる') +
-        `<p style="margin:14px 0 18px">${clockText(jogTotals().all)} の計測が消えます。元には戻せません。</p><button class="go w100" id="jogx">消す</button>`,
-    );
-    byId('jogx').onclick = () => {
-      dialogEl.close();
-      clearJog();
-    };
-  },
+  jogcancel: () =>
+    changeJog(() => {
+      stopJogItem();
+      activeJog = null;
+    }, '計測を消しました'),
   jogadd: () => openJogForm(),
 });
 function clearJog() {
@@ -236,13 +377,6 @@ function clearJog() {
   if (!workout) keepAwake(false);
   render();
 }
-onClick('jogstate', k => {
-  if (!jogRunning() || activeJog.parts.at(-1).k === k) return;
-  activeJog.parts.push({ k, at: Date.now() });
-  jogPoint = null;
-  keepJog();
-  render();
-});
 onChange('joggps', (_, el) => saveSettings({ gps: el.checked }));
 
 /* ---- 入力と編集 ---- */
@@ -316,6 +450,8 @@ function openJogForm(id, first) {
           marks,
           hard: v.hard ? +v.hard : null,
           text: v.text,
+          // 時間を書き直したら、項目ごとの内訳は合わなくなるので外す
+          items: sec === o.sec && walk === o.walk && rest === o.rest ? o.items || [] : [],
           at: o.at || Date.now(),
         });
       if (!saved) return false;
@@ -344,7 +480,7 @@ const jogDetail = r =>
     r.hard && `キツさ ${r.hard}`,
   ]
     .filter(Boolean)
-    .join('　');
+    .join('　') + (r.items?.length ? `（${r.items.map(x => x.n + ' ' + spanText(x.sec)).join('、')}）` : '');
 const jogSummaryHtml = r =>
   `<span class="block"><b>${kmText(r.km)}</b>　${clockText(r.sec)}　<span class="s">${paceText(paceOf(r))}</span></span>${jogChange(r) ? `<span class="s block">${jogChange(r)}</span>` : ''}${r.text ? `<span class="prewrap block">${escapeHtml(r.text)}</span>` : ''}`;
 function drawJogList() {
@@ -362,7 +498,7 @@ function drawJogList() {
               r =>
                 `<div class="item" data-id="${r.id}"><div class="row sp"><b>${shortDate(r.date)}</b><span class="nw"><button class="txt" data-joggraph="${distanceKey(r)}">推移</button><button class="txt" data-jogedit="${r.id}">編集</button><button class="txt" data-jogremove="${r.id}">削除</button></span></div>
  <div class="row jhead"><span class="t">${kmText(r.km)}</span><span class="t">${clockText(r.sec)}</span><span class="s">${paceText(paceOf(r))}</span>${isBestJog(r) ? '<span class="tag club">この距離で一番</span>' : ''}</div>
- ${jogChange(r) ? `<p class="liftup"><b>${jogChange(r)}</b></p>` : ''}${jogBar(r)}<p class="s m0">${jogDetail(r)}</p>
+ ${jogChange(r) ? `<p class="liftup"><b>${jogChange(r)}</b></p>` : ''}${jogBar(r)}<p class="s m0">${escapeHtml(jogDetail(r))}</p>
  ${r.marks.length ? `<p class="up6 m0"><span class="s">キツかった時点</span>　${escapeHtml(marksText(r))}</p>` : ''}${r.text ? `<p class="up6 m0 prewrap">${escapeHtml(r.text)}</p>` : ''}</div>`,
             )
             .join('')}`
@@ -428,8 +564,8 @@ const jogDayHtml = d =>
     .map(jogSummaryHtml)
     .join('');
 function jogHomeHtml() {
-  if (activeJog)
-    return '<button class="card w" data-jogopen="go"><span class="row sp"><b><span class="tag run">ランニング</span> 計測中</b><span class="s">開く</span></span></button>';
+  if (jogTotals().all > 0)
+    return `<button class="card w" data-jogopen="go"><span class="row sp"><b><span class="tag run">ランニング</span> ${jogRunning() ? '計測中' : 'ストップ中'}</b><span class="s">開く</span></span></button>`;
   const last = jogList().at(-1);
   if (!last) return '';
   const ago = daysBetween(last.date, todayISO());
@@ -479,7 +615,7 @@ document.addEventListener('visibilitychange', () => {
 onStart(() => {
   if (!jogRunning()) return;
   keepAwake(true);
-  if (activeJog.gps) startGps();
+  if (usesGps()) startGps();
 });
 
-fileReady('jog.js', '2026-12-22i');
+fileReady('jog.js', '2026-12-22j');

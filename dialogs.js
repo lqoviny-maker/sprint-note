@@ -138,7 +138,7 @@ const EDITORS = {
           ]),
         ].map(x => (Array.isArray(x) ? x : [x, x])),
       ],
-      ['sky', '天気', 'sel', [['', '選ばない'], ...WEATHER_OPTIONS]],
+      ['sky', '天気', 'sel', [['', '選ばない'], ...skyOptions()]],
       [
         'place',
         '場所',
@@ -601,6 +601,7 @@ function openMenuPicker(w) {
     }),
   ]);
 }
+const skyOptions = () => store.settings.main?.skies || WEATHER_OPTIONS;
 const editStringList = (title, k, cur, chk) =>
   openListEditor(
     title,
@@ -679,6 +680,8 @@ Object.assign(ACTIONS, {
     openEditor('sets', null, { items: l.map(menuCore) });
   },
   tags: () => editStringList('ふり返りの言葉', 'tags', feelingTags()),
+  reasons: () => editStringList('調子が悪いときの理由', 'reasons', badReasons()),
+  skies: () => editStringList('天気の選択肢', 'skies', skyOptions()),
   care: () => editStringList('ストレッチの部位', 'care', careParts()),
   dists: () => {
     openDialog(
@@ -1138,4 +1141,4 @@ onClick('itemremove', v => {
   );
 });
 
-fileReady('dialogs.js', '2026-12-22i');
+fileReady('dialogs.js', '2026-12-22j');

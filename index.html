@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon.png?v=3">
 <link rel="icon" href="icon.png?v=3">
 <link id="font" rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <script>
 window.SPRINT_SA = true;
 /* iPhoneのホーム画面から開いたとき：時計や電池と重ならないように、上に帯を取る */
@@ -155,7 +155,7 @@ addEventListener('load', () => {
  <h2>いま意識中</h2><div id="cues"></div><h2>身についた</h2><div id="cues2"></div></div>
  <div id="p-menu-care" hidden><div id="insight"></div><h2>張り・痛みのマップ</h2><div data-help="body"></div><div id="bwrap"></div><div id="blv" style="min-height:92px;margin-top:10px"></div>
  <div class="row sp up28"><h2 class="m0">ストレッチタイマー</h2><button class="txt" data-act="care">部位を編集</button></div><div data-help="care"></div><div id="care"><div class="seg" id="careL"></div><div class="row up12"><select class="wauto" id="careS" aria-label="1つの長さ"><option value="20">20秒</option><option value="30" selected>30秒</option><option value="45">45秒</option><option value="60">60秒</option></select><button class="go" id="careGo">始める</button></div></div>
- <div id="careR" class="empty" style="text-align:center" hidden><div id="careT" style="font-size:20px;font-weight:700"></div><div id="careN"></div><p class="s" id="careX"></p><div class="row center"><button id="careSk">次へ</button><button id="careEnd">終える</button></div></div></div>
+ <div id="careR" class="empty" style="text-align:center" hidden><div id="careT" style="font-size:20px;font-weight:700"></div><div id="careN"></div><p class="s" id="careX"></p><div class="row center"><button id="carePs" class="go">ストップ</button><button id="careSk">次へ</button><button id="careRs">リセット</button><button id="careEnd">中止</button></div></div></div>
 </div></div></section>
 
 <section id="v-club" hidden><div class="band"><div class="in">
@@ -205,26 +205,26 @@ addEventListener('load', () => {
   <h2>自分で調べる</h2><ul id="links"></ul>
 </div></div></section>
 </main>
-<nav id="nav" aria-label="画面"></nav><button id="fab" aria-label="追加する" data-act="add">＋</button><div id="rn" role="dialog" aria-modal="true" aria-label="練習を大きく表示" hidden></div><dialog id="dlg" aria-labelledby="dlgt"></dialog><div id="tb" hidden><div class="in row sp"><span id="tbl">レスト</span><b id="tbt"></b><span class="row"><button id="tbp">+30秒</button><button id="tbx">終了</button></span></div></div><div id="toast" role="status" hidden></div>
+<nav id="nav" aria-label="画面"></nav><button id="fab" aria-label="追加する" data-act="add">＋</button><div id="rn" role="dialog" aria-modal="true" aria-label="練習を大きく表示" hidden></div><dialog id="dlg" aria-labelledby="dlgt"></dialog><div id="tb" hidden><div class="in"><div class="tb1"><span id="tbl">レスト</span><b id="tbt"></b></div><div class="tb2"><button id="tbs">ストップ</button><button id="tbr">リセット</button><button id="tbp">+30秒</button><button id="tbx">中止</button></div></div></div><div id="toast" role="status" hidden></div>
 
 <!-- 役割ごとのファイル。上から順に読む -->
-<script defer src="base.js?v=9" data-part="base.js"></script>
-<script defer src="schema.js?v=9" data-part="schema.js"></script>
-<script defer src="texts.js?v=9" data-part="texts.js"></script>
-<script defer src="dialogs.js?v=9" data-part="dialogs.js"></script>
-<script defer src="records.js?v=9" data-part="records.js"></script>
-<script defer src="training.js?v=9" data-part="training.js"></script>
-<script defer src="condition.js?v=9" data-part="condition.js"></script>
-<script defer src="timer.js?v=9" data-part="timer.js"></script>
-<script defer src="video.js?v=9" data-part="video.js"></script>
-<script defer src="meet.js?v=9" data-part="meet.js"></script>
-<script defer src="club.js?v=9" data-part="club.js"></script>
-<script defer src="menulist.js?v=9" data-part="menulist.js"></script>
-<script defer src="weight.js?v=9" data-part="weight.js"></script>
-<script defer src="jog.js?v=9" data-part="jog.js"></script>
-<script defer src="look.js?v=9" data-part="look.js"></script>
-<script defer src="sheet.js?v=9" data-part="sheet.js"></script>
-<script defer src="app.js?v=9" data-part="app.js"></script>
+<script defer src="base.js?v=10" data-part="base.js"></script>
+<script defer src="schema.js?v=10" data-part="schema.js"></script>
+<script defer src="texts.js?v=10" data-part="texts.js"></script>
+<script defer src="dialogs.js?v=10" data-part="dialogs.js"></script>
+<script defer src="records.js?v=10" data-part="records.js"></script>
+<script defer src="training.js?v=10" data-part="training.js"></script>
+<script defer src="condition.js?v=10" data-part="condition.js"></script>
+<script defer src="timer.js?v=10" data-part="timer.js"></script>
+<script defer src="video.js?v=10" data-part="video.js"></script>
+<script defer src="meet.js?v=10" data-part="meet.js"></script>
+<script defer src="club.js?v=10" data-part="club.js"></script>
+<script defer src="menulist.js?v=10" data-part="menulist.js"></script>
+<script defer src="weight.js?v=10" data-part="weight.js"></script>
+<script defer src="jog.js?v=10" data-part="jog.js"></script>
+<script defer src="look.js?v=10" data-part="look.js"></script>
+<script defer src="sheet.js?v=10" data-part="sheet.js"></script>
+<script defer src="app.js?v=10" data-part="app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.error(e)));

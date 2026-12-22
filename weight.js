@@ -90,6 +90,8 @@ function liftMinutes(d) {
 }
 const minutesText = n =>
   (n >= 60 ? Math.floor(n / 60) + '時間' : '') + (n % 60 || n < 60 ? (n % 60) + '分' : '');
+/* 止めていた間は、合計時間に入れない */
+const resumedTime = L => ({ start: L.start + (Date.now() - L.end), end: null });
 let liftClock = 0;
 function syncLiftClock() {
   const needed = currentView === 'weight' && activeTabs.weight === 'day' && isLiftRunning(liftDay);
@@ -141,7 +143,7 @@ function drawLiftDay() {
         : '<p class="s m0">種目を足して、1セットずつ記録します。</p>'
     }</div>
  <div class="nums"><div>合計時間<b>${n == null ? '--' : minutesText(n)}</b></div><div>セット<b>${done.reduce((a, x) => a + x.sets.length, 0)}</b></div><div>重さ×回数の合計<b>${Math.round(done.reduce((a, x) => a + itemVolume(x), 0)).toLocaleString()}kg</b></div></div>
- <div class="row">${running ? '<button class="go" data-act="liftend">終える</button>' : d === todayISO() && !L.start && L.min == null ? '<button data-act="liftstart">時間を計り始める</button>' : L.end && d === todayISO() ? '<button data-act="liftresume">続ける</button>' : ''}<button class="txt" data-act="lifttime">合計時間を直す</button></div>
+ <div class="row">${d === todayISO() && L.min == null ? (running ? '<button class="go" data-act="liftend">ストップ</button>' : L.end ? '<button class="go" data-act="liftresume">再開</button>' : '<button class="go" data-act="liftstart">時間をスタート</button>') : ''}${L.start || L.min != null ? '<button data-act="liftreset">リセット</button>' : ''}<button class="txt" data-act="lifttime">合計時間を直す</button>${autoRestButton()}</div>
  <div class="up14">${L.items.map((x, i) => liftCardHtml(d, x, i)).join('')}</div>
  <div class="row up12"><button class="${L.items.length ? '' : 'go'}" data-act="liftadd">＋ 種目</button>${L.items.length || !before ? '' : '<button data-act="liftcopy">前の日と同じ種目にする</button>'}</div>
  ${L.items.length ? `<label class="up18"><b>メモ</b><textarea id="lift-memo-${d}" data-liftmemo="${d}" placeholder="フォーム、体の感じなど">${escapeHtml(L.memo)}</textarea></label>` : ''}
@@ -360,7 +362,12 @@ Object.assign(ACTIONS, {
       ok => ok && showToast('おつかれさまでした。合計 ' + minutesText(liftMinutes(liftDay))),
     );
   },
-  liftresume: () => saveLift(liftDay, { end: null }),
+  liftresume: () => saveLift(liftDay, resumedTime(liftOf(liftDay))),
+  liftreset: () =>
+    deleteWithUndo(
+      () => saveLift(liftDay, { start: null, end: null, min: null }),
+      '合計時間を0にもどしました',
+    ),
   lifttime: () =>
     openForm(
       '合計時間',
@@ -425,9 +432,9 @@ onClick('liftrecord', async v => {
   const ok = await saveLift(d, {
     items: L.items.map((y, k) => (k === i ? { ...y, sets: [...y.sets, { w, r, at }] } : y)),
     ...(today && !L.start && L.min == null && { start: at }),
-    ...(today && L.end && { end: null }),
+    ...(today && L.end && resumedTime(L)),
   });
-  if (ok && today && x.rest) startTimer('rest', x.rest);
+  if (ok && today && x.rest) startTimer('rest', x.rest, undefined, !isAutoRest());
 });
 onClick('liftset', v => {
   const [i, k] = v.split('/').map(Number),
@@ -512,4 +519,4 @@ onClick('liftrename', old =>
   }),
 );
 
-fileReady('weight.js', '2026-12-22i');
+fileReady('weight.js', '2026-12-22j');

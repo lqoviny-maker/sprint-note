@@ -38,7 +38,8 @@ const conditionHtml = (d, s) =>
     )
     .join(
       '',
-    )}</div>${conditionName(s.cond) === '悪い' ? `<p class="s" style="margin:10px 0 6px">思い当たること（押すだけ）</p><div class="seg">${BAD_REASONS.map(w => `<button type="button" data-why="${d}/${w}" aria-pressed="${s.why.includes(w)}">${w}</button>`).join('')}</div>` : ''}`;
+    )}</div>${conditionName(s.cond) === '悪い' ? `<p class="s" style="margin:10px 0 6px">思い当たること（押すだけ）</p><div class="seg">${[...new Set([...badReasons(), ...s.why])].map(w => `<button type="button" data-why="${d}/${w}" aria-pressed="${s.why.includes(w)}">${w}</button>`).join('')}<button type="button" class="txt" data-act="reasons">言葉を編集</button></div>` : ''}`;
+const badReasons = () => store.settings.main?.reasons || BAD_REASONS;
 /* 調子が悪い日が続いたときの見直しメッセージ */
 function conditionAlertHtml() {
   const T = todayISO(),
@@ -159,7 +160,8 @@ let careOff = new Set(),
   careEndAt = 0,
   careInterval = 0,
   carePreparing = false,
-  careLastCue = 0;
+  careLastCue = 0,
+  careLeft = null; // ストップ中の残り（ミリ秒）
 const speakText = t => {
   if (soundMode() !== 'on') return;
   try {
@@ -203,6 +205,7 @@ function cStep() {
   speakText('次は、' + careQueue[careIndex]);
 }
 function cTick() {
+  if (careLeft != null) return;
   const r = Math.ceil((careEndAt - Date.now()) / 1000);
   if (r <= 0) {
     if (carePreparing) {
@@ -228,7 +231,8 @@ function cStop() {
   byId('careR').hidden = true;
   byId('care').hidden = false;
 }
-byId('careGo').onclick = () => {
+/* ready：最初の部位にして止めておく */
+function startCare(ready) {
   careQueue = careParts()
     .filter(x => !careOff.has(x))
     .flatMap(x => ['左の' + x, '右の' + x]);
@@ -236,14 +240,37 @@ byId('careGo').onclick = () => {
   unlockAudio();
   careIndex = 0;
   careLastCue = 0;
+  careLeft = null;
   byId('care').hidden = true;
   byId('careR').hidden = false;
-  cStep();
   clearInterval(careInterval);
+  if (ready) {
+    carePreparing = true;
+    careLeft = 5e3;
+    byId('careT').textContent = careQueue[0];
+    byId('careX').textContent = `準備　1 / ${careQueue.length}`;
+    byId('careN').textContent = 5;
+    window.speechSynthesis?.cancel();
+  } else cStep();
   careInterval = setInterval(cTick, 200);
   cTick();
+  labelCare(ready);
+}
+const labelCare = ready =>
+  (byId('carePs').textContent = careLeft == null ? 'ストップ' : ready ? 'スタート' : '再開');
+byId('careGo').onclick = () => startCare(false);
+byId('careRs').onclick = () => startCare(true);
+byId('carePs').onclick = () => {
+  if (careLeft == null) careLeft = Math.max(0, careEndAt - Date.now());
+  else {
+    careEndAt = Date.now() + careLeft;
+    careLeft = null;
+  }
+  labelCare();
 };
 byId('careSk').onclick = () => {
+  careLeft = null;
+  labelCare();
   careIndex++;
   cStep();
 };
@@ -324,4 +351,4 @@ onClick('care', name => {
   drawCare();
 });
 
-fileReady('condition.js', '2026-12-22i');
+fileReady('condition.js', '2026-12-22j');

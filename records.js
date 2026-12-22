@@ -378,6 +378,36 @@ const chartResizeObserver = new ResizeObserver(() => {
   drawChart(l, bestRecord(l), currentGoal());
 });
 onStart(() => chartResizeObserver.observe(byId('cw')));
+/* 筋トレとランニングの線グラフ。上にいくほど良い記録
+ * points [{ id, date, value, label }]　attribute 点を押したときの data-名前　key 変わると右端（最新）へ動かす */
+function drawTrend(box, svg, { points, best, picked, attribute, lowerIsBetter, key }) {
+  const V = box.clientWidth,
+    H = 230;
+  if (!V) return;
+  const n = points.length,
+    step = Math.max(58, V / Math.max(n, 5)),
+    W = Math.max(V, n * step),
+    values = points.map(p => p.value),
+    lo = Math.min(...values),
+    hi = Math.max(...values),
+    x = i => step * i + step / 2,
+    y = v => (hi > lo ? 175 - ((lowerIsBetter ? hi - v : v - lo) / (hi - lo)) * 130 : 110);
+  svg.style.width = W + 'px';
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  setHtml(
+    svg,
+    `<line x1="0" x2="${W}" y1="200" y2="200" stroke="var(--line)"/><path d="M${values.map((v, i) => x(i) + ' ' + y(v)).join('L')}" fill="none" stroke="var(--act)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${points
+      .map((p, i) => {
+        const day = parseDate(p.date);
+        return `<circle cx="${x(i)}" cy="${y(p.value)}" r="${i === best || p.id === picked ? 8 : 5}" fill="var(--act)" stroke="var(--bg)" stroke-width="2"/><text x="${x(i)}" y="${y(p.value) - 14}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">${p.label}</text><text x="${x(i)}" y="220" text-anchor="middle" font-size="13" fill="var(--sub)">${day.getMonth() + 1}/${day.getDate()}</text><rect data-${attribute}="${p.id}" x="${x(i) - step / 2}" y="0" width="${step}" height="${H}" fill="transparent"/>`;
+      })
+      .join('')}`,
+  );
+  if (box.dataset.shown !== key) {
+    box.dataset.shown = key;
+    box.scrollLeft = W;
+  }
+}
 function metresPerRep(m) {
   if (m.dm > 0) return m.dm;
   const e = effectiveSets(m);
@@ -701,4 +731,4 @@ onSubmit('rqf', async () => {
   render();
 });
 
-fileReady('records.js', '2026-12-22e');
+fileReady('records.js', '2026-12-22i');

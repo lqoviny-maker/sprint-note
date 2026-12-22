@@ -519,6 +519,7 @@ const updateWorkoutItem = (i, o) =>
   });
 async function keepAwake(on) {
   try {
+    if (!on && jogRunning()) return; // ランニングを計っている間は、画面をつけたままにする
     if (on) screenLock = await navigator.wakeLock.request('screen');
     else {
       await screenLock?.release();
@@ -874,4 +875,4 @@ onClick('timepreset', v => {
   else pickTemplate(kind, +x);
 });
 
-fileReady('timer.js', '2026-12-22f');
+fileReady('timer.js', '2026-12-22i');

@@ -69,6 +69,10 @@ const asLiftItems = v =>
         .map(s => ({ ...s, w: asNumber(s.w), r: asPositive(s.r) }))
         .filter(s => s.w >= 0 && s.r),
     }));
+const asRunMarks = v =>
+  asObjectList(v)
+    ?.map(x => ({ m: asNumber(x.m), t: asText(x.t) ?? '' }))
+    .filter(x => x.m >= 0);
 const asAnalysisResult = v =>
   isPlainObject(v)
     ? {
@@ -117,6 +121,17 @@ const SCHEMA = {
       review: [asText, ''],
       fix: [asText, ''],
       hard: [asPositive, null],
+    },
+  },
+  runs: {
+    need: { date: asDate, km: asPositive, sec: asPositive },
+    rest: {
+      walk: [asNumber, 0],
+      rest: [asNumber, 0],
+      marks: [asRunMarks, []],
+      hard: [asPositive, null],
+      text: [asText, ''],
+      at: [asNumber, 0],
     },
   },
   lifts: {
@@ -231,4 +246,4 @@ function migrateData(data, version) {
   return data;
 }
 
-fileReady('schema.js', '2026-12-22g');
+fileReady('schema.js', '2026-12-22i');

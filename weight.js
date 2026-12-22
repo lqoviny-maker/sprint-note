@@ -209,7 +209,7 @@ function drawLiftGraph() {
     `<div class="seg">${names.map(x => `<button data-liftname="${escapeHtml(x)}" aria-pressed="${x === liftName}">${escapeHtml(x)}</button>`).join('')}</div>
  ${byReps ? '' : `<div class="seg up10">${LIFT_METRICS.map(x => `<button data-liftmetric="${x[0]}" aria-pressed="${x[0] === liftMetric}">${x[1]}</button>`).join('')}</div>`}
  <div class="nums">${fig('一番よかった日', kg(values[best]) + unit)}${prev ? fig('前回から', signed(values.at(-1) - values.at(-2)) + unit) : ''}${prev ? fig('最初から', signed(values.at(-1) - values[0]) + unit) : ''}${fig('最後にした日', agoText(daysBetween(last.d, todayISO())))}</div>
- <div id="liftW"><svg id="liftC" role="img" aria-label="${escapeHtml(liftName)}の${title}の線グラフ"></svg></div><p id="liftT" class="s" aria-live="polite"></p>
+ <div id="liftW" class="trend"><svg id="liftC" role="img" aria-label="${escapeHtml(liftName)}の${title}の線グラフ"></svg></div><p id="liftT" class="s" aria-live="polite"></p>
  <table class="mtab"><thead><tr><th>日付</th><th>セット</th><th>${byReps || liftMetric === 'top' ? '最高' : liftMetric === 'rm' ? '目安' : '合計'}</th><th>前回から</th></tr></thead><tbody>${series
    .map(
      (x, i) =>
@@ -218,42 +218,17 @@ function drawLiftGraph() {
    .reverse()
    .join('')}</tbody></table>`,
   );
-  drawLiftChart(series, values, best);
+  drawTrend(byId('liftW'), byId('liftC'), {
+    points: series.map((x, i) => ({ id: x.d, date: x.d, value: values[i], label: kg(values[i]) })),
+    best,
+    picked: liftPoint,
+    attribute: 'liftpoint',
+    key: liftName + series.length,
+  });
   const at = series.find(x => x.d === liftPoint);
   byId('liftT').textContent = at
     ? `${formatDate(at.d)}　${kg(value(at.item))}${unit}　${setsLine(at.item.sets)}`
     : note + (series.length > 1 ? '点を押すと、その日のセットが出ます。大きい点が一番よかった日です。' : '');
-}
-function drawLiftChart(series, values, best) {
-  const box = byId('liftW'),
-    svg = byId('liftC'),
-    V = box.clientWidth,
-    H = 230;
-  if (!V) return;
-  const n = series.length,
-    step = Math.max(58, V / Math.max(n, 5)),
-    W = Math.max(V, n * step),
-    lo = Math.min(...values),
-    hi = Math.max(...values),
-    x = i => step * i + step / 2,
-    y = v => (hi > lo ? 175 - ((v - lo) / (hi - lo)) * 130 : 110);
-  svg.style.width = W + 'px';
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  setHtml(
-    svg,
-    `<line x1="0" x2="${W}" y1="200" y2="200" stroke="var(--line)"/><path d="M${values.map((v, i) => x(i) + ' ' + y(v)).join('L')}" fill="none" stroke="var(--act)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${series
-      .map(({ d }, i) => {
-        const day = parseDate(d);
-        return `<circle cx="${x(i)}" cy="${y(values[i])}" r="${i === best || d === liftPoint ? 8 : 5}" fill="var(--act)" stroke="var(--bg)" stroke-width="2"/><text x="${x(i)}" y="${y(values[i]) - 14}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">${kg(values[i])}</text><text x="${x(i)}" y="220" text-anchor="middle" font-size="13" fill="var(--sub)">${day.getMonth() + 1}/${day.getDate()}</text><rect data-liftpoint="${d}" x="${x(i) - step / 2}" y="0" width="${step}" height="${H}" fill="transparent"/>`;
-      })
-      .join('')}`,
-  );
-  // 種目を変えたときだけ、一番新しい日が見える位置にする
-  const key = liftName + n;
-  if (box.dataset.shown !== key) {
-    box.dataset.shown = key;
-    box.scrollLeft = W;
-  }
 }
 document.addEventListener('click', e => {
   const d = e.target.dataset?.liftpoint;
@@ -537,4 +512,4 @@ onClick('liftrename', old =>
   }),
 );
 
-fileReady('weight.js', '2026-12-22g');
+fileReady('weight.js', '2026-12-22i');

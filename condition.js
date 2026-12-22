@@ -58,13 +58,23 @@ function conditionAlertHtml() {
     cu = listDocs('cues').filter(c => c.state !== 'done'),
     W = dayAgo(6),
     // 日誌・部活・筋トレを合わせて、練習した日を数える
-    wk = [...new Set([...Object.keys(store.sessions), ...Object.keys(store.club), ...liftDays()])].filter(
+    wk = [
+      ...new Set([...Object.keys(store.sessions), ...Object.keys(store.club), ...liftDays(), ...jogDays()]),
+    ].filter(
       d =>
         d >= W &&
         d <= T &&
-        (sessionOf(d).items.length || (store.club[d] && !store.club[d].off) || liftDays().includes(d)),
+        (sessionOf(d).items.length ||
+          (store.club[d] && !store.club[d].off) ||
+          liftDays().includes(d) ||
+          jogDays().includes(d)),
     ),
-    hard = wk.filter(d => ['きつい', '限界'].includes(sessionOf(d).rpe) || store.club[d]?.hard >= 7).length,
+    hard = wk.filter(
+      d =>
+        ['きつい', '限界'].includes(sessionOf(d).rpe) ||
+        store.club[d]?.hard >= 7 ||
+        jogList().some(r => r.date === d && r.hard >= 7),
+    ).length,
     sl = a => a.map(s => s.sleep).filter(x => x > 0),
     sb = sl(B),
     sg = sl(
@@ -314,4 +324,4 @@ onClick('care', name => {
   drawCare();
 });
 
-fileReady('condition.js', '2026-12-22g');
+fileReady('condition.js', '2026-12-22i');

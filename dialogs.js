@@ -626,6 +626,14 @@ Object.assign(ACTIONS, {
         },
       },
       { t: '部活', s: '部のメニュー、キツさ、振り返り、反省点', f: () => openClubDay(todayISO()) },
+      {
+        t: 'ランニング',
+        s: '距離、時間、キツかった時点',
+        f: () => {
+          activeTabs.jog = 'go';
+          showView('jog');
+        },
+      },
       { t: '筋トレ', s: '種目、重さ、回数', f: () => openLiftDay(todayISO()) },
       { t: 'メモ', s: '気づいたことを自由に書く', f: () => openEditor('notes', null, { date: d }) },
       {
@@ -1130,4 +1138,4 @@ onClick('itemremove', v => {
   );
 });
 
-fileReady('dialogs.js', '2026-12-22g');
+fileReady('dialogs.js', '2026-12-22i');

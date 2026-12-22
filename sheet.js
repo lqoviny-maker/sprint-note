@@ -12,6 +12,7 @@ const SHEET_KINDS = [
   ['log', '練習日誌'],
   ['club', '部活'],
   ['lift', '筋トレ'],
+  ['jog', 'ランニング'],
 ];
 const SHEET_PERIODS = [
   ['7', '1週間'],
@@ -152,6 +153,27 @@ function sheetBlocks() {
           )
         : B.push({ t: 'p', x: 'この期間の日誌はまだありません。' });
     }
+  }
+  if (has('jog')) {
+    const l = jogList()
+      .filter(r => ok(r.date))
+      .reverse()
+      .slice(0, 120);
+    if (l.length || sheetKind === 'jog') B.push({ t: 'h', x: 'ランニング' });
+    if (l.length)
+      B.push({
+        t: 't',
+        c: ['日付', '距離・時間', '内容'],
+        w: [1.8, 3, 4.4],
+        r: l.map(r => [
+          md(r.date),
+          `${kmText(r.km)}　${clockText(r.sec)}\n${paceText(paceOf(r))}\n${jogChange(r)}`.trim(),
+          [jogDetail(r), r.marks.length && 'キツかった時点：' + marksText(r), r.text]
+            .filter(Boolean)
+            .join('\n'),
+        ]),
+      });
+    else if (sheetKind === 'jog') B.push({ t: 'p', x: 'この期間のランニングの記録はまだありません。' });
   }
   if (has('lift')) {
     const D = liftDays().filter(ok).reverse().slice(0, 120);
@@ -525,4 +547,4 @@ onClick('sheetperiod', p => {
   drawView();
 });
 
-fileReady('sheet.js', '2026-12-22g');
+fileReady('sheet.js', '2026-12-22i');

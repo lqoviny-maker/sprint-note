@@ -44,6 +44,7 @@ const store = {
   club: {},
   clubslots: {},
   lifts: {},
+  runs: {},
 };
 const storeReady = {};
 let cloudDb = null,
@@ -435,4 +436,4 @@ const onStart = fn => startTasks.push(fn);
 const ACTIONS = {};
 onClick('act', (name, b) => ACTIONS[name](b));
 
-fileReady('base.js', '2026-12-22g');
+fileReady('base.js', '2026-12-22i');

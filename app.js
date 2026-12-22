@@ -62,7 +62,7 @@ async function startApp() {
 }
 const homeCards = () => {
   const c = (store.settings.main?.home || []).filter(x => HOME_CARDS[x.k]);
-  const M = ['cond', 'quick', 'club', 'pb', 'meet', 'menu', 'lift', 'body', 'cue']
+  const M = ['cond', 'quick', 'club', 'pb', 'meet', 'menu', 'lift', 'jog', 'body', 'cue']
       .filter(k => !c.some(x => x.k === k))
       .map(k => ({ k, on: true })),
     q = k => k.k === 'cond' || k.k === 'quick';
@@ -116,6 +116,7 @@ function drawHome() {
       `<button class="card" data-open="meet/day"><span class="s">${m ? escapeHtml(m.name) : '次の試合'}</span><span class="n">${m ? (daysLeft(m) ? daysLeft(m) + '<span style="font-size:18px"> 日</span>' : '今日') : '--'}</span></button>`,
     club: clubCardHtml,
     lift: liftHomeHtml,
+    jog: jogHomeHtml,
     body: () =>
       `<button class="card" data-open="menu/care"><span class="s">体の張り</span><b style="display:block;font-size:18px;margin-top:6px">${so.join('、') || '記録なし'}</b></button>`,
     menu: () =>
@@ -169,6 +170,13 @@ function drawDiary() {
       `<button class="ev" data-day="${escapeHtml(d)}">${own.length ? '<span class="tag own">自主練</span><br>' : ''}${own.map(m => `<b>${escapeHtml(m.name)}</b>　<span class="s">${escapeHtml(m.detail)}</span>${m.times?.length ? `<span class="n">${itemTimesText(m)}</span>` : '<br>'}`).join('')}${s.tags.map(t => `<span class="tag">${escapeHtml(t)}</span> `).join('')}${s.memo ? `<span class="block">${escapeHtml(s.memo)}</span>` : ''}${c.length ? `<span class="s">${escapeHtml(c.join('　'))}</span>` : ''}${s.ai ? `<span class="s block">AI：${escapeHtml(s.ai)}</span>` : ''}</button>`,
     );
   }
+  jogList().forEach(r =>
+    add(
+      r.date,
+      'menu',
+      `<button class="ev" data-jogedit="${r.id}"><span class="tag run">ランニング</span>${jogSummaryHtml(r)}</button>`,
+    ),
+  );
   for (const d of liftDays())
     add(
       d,
@@ -381,7 +389,7 @@ onSubmit('hqf', async () => {
 
 /* 裏で新しい版が届いたとき、記録の途中でなければ反映を勧める */
 window.offerReload = () => {
-  if (workout || timer) return;
+  if (workout || timer || activeJog) return;
   showToast('新しい版が届きました');
   clearTimeout(toastTimer);
   const b = document.createElement('button');
@@ -430,4 +438,4 @@ startApp();
   if (currentView === 'menu') render();
 })();
 
-fileReady('app.js', '2026-12-22g');
+fileReady('app.js', '2026-12-22i');

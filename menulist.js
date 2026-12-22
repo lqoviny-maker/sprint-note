@@ -26,6 +26,10 @@ const liftBlock = d =>
           .join('')
       }</button>`
     : '';
+const jogBlock = d =>
+  jogDayHtml(d)
+    ? `<button class="mb" data-jogopen="list"><span class="tag run">ランニング</span>${jogDayHtml(d)}</button>`
+    : '';
 const ownBlock = d => {
   const items = ownItems(d),
     lines = l =>
@@ -55,6 +59,7 @@ function drawMenuList() {
           ['club', clubBlock],
           ['own', ownBlock],
           ['lift', liftBlock],
+          ['jog', jogBlock],
         ]
           .filter(([k]) => listKind === 'all' || listKind === k)
           .map(([, draw]) => draw(d))
@@ -74,6 +79,7 @@ function drawMenuList() {
         ['club', '部活'],
         ['own', '自主練'],
         ['lift', '筋トレ'],
+        ['jog', 'ランニング'],
       ],
       listKind,
     ),
@@ -99,7 +105,7 @@ function drawMenuList() {
       })
       .join('') || '<p class="empty">この期間のメニューはまだありません。</p>',
   );
-  const sets = listKind === 'club' || listKind === 'lift' ? [] : sortedSets().filter(t => t.items.length);
+  const sets = ['club', 'lift', 'jog'].includes(listKind) ? [] : sortedSets().filter(t => t.items.length);
   setHtml(
     byId('ml-sets'),
     sets.length
@@ -138,8 +144,8 @@ onClick('listmove', n => {
   render();
 });
 ACTIONS.listprint = () => {
-  sheetKind = ['club', 'lift'].includes(listKind) ? listKind : listKind === 'own' ? 'menu' : 'all';
+  sheetKind = ['club', 'lift', 'jog'].includes(listKind) ? listKind : listKind === 'own' ? 'menu' : 'all';
   showView('view');
 };
 
-fileReady('menulist.js', '2026-12-22g');
+fileReady('menulist.js', '2026-12-22i');

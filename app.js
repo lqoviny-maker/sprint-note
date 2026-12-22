@@ -344,6 +344,7 @@ function render() {
     view.tabs?.find(([k]) => k === activeTabs[currentView])[2]?.();
     drawConditionAlert();
     if (workout) drawWorkout();
+    drawJogScreen();
     syncRaceClock();
   } catch (err) {
     logError('表示（' + currentView + '）', err);
@@ -389,7 +390,7 @@ onSubmit('hqf', async () => {
 
 /* 裏で新しい版が届いたとき、記録の途中でなければ反映を勧める */
 window.offerReload = () => {
-  if (workout || timer || activeJog) return;
+  if (workout || timer || jogRunning() || jogScreen) return;
   showToast('新しい版が届きました');
   clearTimeout(toastTimer);
   const b = document.createElement('button');
@@ -438,4 +439,4 @@ startApp();
   if (currentView === 'menu') render();
 })();
 
-fileReady('app.js', '2026-12-22i');
+fileReady('app.js', '2026-12-23a');

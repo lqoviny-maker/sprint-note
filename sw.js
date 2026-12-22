@@ -22,6 +22,7 @@ const FILES = [
   'menulist.js',
   'weight.js',
   'jog.js',
+  'route.js',
   'look.js',
   'sheet.js',
   'app.js',

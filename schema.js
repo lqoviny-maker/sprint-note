@@ -134,6 +134,7 @@ const SCHEMA = {
       rest: [asNumber, 0],
       marks: [asRunMarks, []],
       items: [asRunItems, []],
+      route: [asText, ''],
       hard: [asPositive, null],
       text: [asText, ''],
       at: [asNumber, 0],
@@ -254,4 +255,4 @@ function migrateData(data, version) {
   return data;
 }
 
-fileReady('schema.js', '2026-12-22j');
+fileReady('schema.js', '2026-12-22k');

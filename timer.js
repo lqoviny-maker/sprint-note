@@ -562,6 +562,7 @@ const updateWorkoutItem = (i, o) =>
 async function keepAwake(on) {
   try {
     if (!on && jogRunning()) return; // ランニングを計っている間は、画面をつけたままにする
+    if (on && screenLock && !screenLock.released) return;
     if (on) screenLock = await navigator.wakeLock.request('screen');
     else {
       await screenLock?.release();
@@ -593,7 +594,7 @@ function closeWorkout() {
   workout = null;
   byId('rn').hidden = true;
   setHtml(byId('rn'), '');
-  document.body.classList.remove('running');
+  document.body.classList.toggle('running', jogScreen);
   keepAwake(false);
   refreshTimerUi();
   render();
@@ -919,4 +920,4 @@ onClick('timepreset', v => {
   else pickTemplate(kind, +x);
 });
 
-fileReady('timer.js', '2026-12-22j');
+fileReady('timer.js', '2026-12-23a');

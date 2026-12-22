@@ -167,7 +167,7 @@ function sheetBlocks() {
         w: [1.8, 3, 4.4],
         r: l.map(r => [
           md(r.date),
-          `${kmText(r.km)}　${clockText(r.sec)}\n${paceText(paceOf(r))}\n${jogChange(r)}`.trim(),
+          `${kmText(r.km)}　${sumText(r)}\n${paceText(paceOf(r))}\n${jogChange(r)}`.trim(),
           [jogDetail(r), r.marks.length && 'キツかった時点：' + marksText(r), r.text]
             .filter(Boolean)
             .join('\n'),
@@ -547,4 +547,4 @@ onClick('sheetperiod', p => {
   drawView();
 });
 
-fileReady('sheet.js', '2026-12-22i');
+fileReady('sheet.js', '2026-12-23c');

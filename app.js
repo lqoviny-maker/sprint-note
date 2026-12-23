@@ -68,7 +68,7 @@ function drawHome() {
         )
         .join(
           '',
-        )}${EVENT_EDIT_BUTTON}</div><div class="qk"><input id="hq" inputmode="decimal" placeholder="${isRunEvent(currentEvent) ? '11.50' : escapeHtml(eventUnit(currentEvent) || '数値')}" aria-label="${escapeHtml(eventName(currentEvent))}の記録" autocomplete="off" value="${escapeHtml(quickInputValue)}"><button class="go">記録</button></div></form>`,
+        )}${EVENT_EDIT_BUTTON}</div><div class="qk"><input id="hq" inputmode="decimal" placeholder="${escapeHtml(eventHint(currentEvent))}" aria-label="${escapeHtml(eventName(currentEvent))}の記録" autocomplete="off" value="${escapeHtml(quickInputValue)}"><button class="go">記録</button></div></form>`,
     video: () =>
       `<button class="card w vid" data-go="video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h12v12H3zM15 10.5l6-3.5v10l-6-3.5"/></svg><span><b>動画で走りを測る</b><span class="s block">${measured ? '前回　' + (measureText(measured) || formatDate(measured.date)) : '接地時間・ピッチ・歩幅・前傾の角度'}</span></span></button>`,
     pb: () =>
@@ -420,4 +420,4 @@ started = true;
 startTasks.forEach(fn => fn());
 showView('home');
 startApp();
-fileReady('app.js', '1.7');
+fileReady('app.js', '1.12');

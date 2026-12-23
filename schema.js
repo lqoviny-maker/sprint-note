@@ -96,6 +96,9 @@ const SCHEMA = {
       rank: [asText, ''],
       memo: [asText, ''],
       sp: [asNumberMap, {}],
+      // ハードルの歩数・リズム、跳躍の試技の並び
+      steps: [asText],
+      series: [asText],
     },
   },
   sessions: {
@@ -169,7 +172,7 @@ const SCHEMA = {
       limit: [asPositive, null],
     },
   },
-  // 足合わせ：スタートブロック（front, back, angle）と、リレーや助走のマーク（feet, who）
+  // 足合わせ：スタートブロック（front, back, angle）と、リレーのマーク（feet, who）、助走と歩数（feet, steps, check, pole）
   marks: {
     need: { name: asText },
     rest: {
@@ -178,6 +181,9 @@ const SCHEMA = {
       back: [asText, ''],
       angle: [asText, ''],
       feet: [asText, ''],
+      steps: [asText, ''],
+      check: [asText, ''],
+      pole: [asText, ''],
       who: [asText, ''],
       memo: [asText, ''],
     },
@@ -206,6 +212,7 @@ const SCHEMA = {
       goals: [asNumberMap],
       goalBy: [asObject],
       evs: [asObject],
+      tries: [asObject],
       steps: [asObjectList],
       home: [asObjectList],
     },
@@ -248,4 +255,4 @@ function migrateData(data, version) {
   return data;
 }
 
-fileReady('schema.js', '1.7');
+fileReady('schema.js', '1.12');

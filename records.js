@@ -21,9 +21,9 @@ const recordFilter = { gear: '', sky: '', how: '', wind: '' };
 /* 1日分の読み取りは覚えておく。日誌を直すと中身が新しい物に置き換わるので、その日だけ読み直す */
 const readLogs = new WeakMap();
 function logTimesOf(date) {
-  const day = store.sessions[date],
-    known = readLogs.get(day);
+  const day = store.sessions[date];
   if (!day || typeof day !== 'object') return [];
+  const known = readLogs.get(day);
   if (known) return known;
   const rows = sessionOf(date).items.flatMap((m, i) => {
     if (!m.times?.length) return [];
@@ -44,7 +44,7 @@ function logTimesOf(date) {
   return rows;
 }
 const logTimes = () => Object.keys(store.sessions).flatMap(logTimesOf);
-const logDistances = () => [...new Set(logTimes().map(r => r.dist))].filter(isRunEvent);
+const logDistances = () => [...new Set(logTimes().map(r => r.dist))].filter(isFlatEvent);
 let recordMenu = ''; // '' は「記録」に入れたタイム。それ以外は日誌のメニューの名前
 const logMenus = () => [...new Set(logTimes().filter(r => r.dist === currentEvent).map(r => r.menu))];
 /* 今見ているひとまとまり */
@@ -67,9 +67,30 @@ const filteredRecords = () =>
       (!recordFilter.how || r.how === recordFilter.how) &&
       (!recordFilter.wind || (r.wind != null && isLegalWind(r))),
   );
+/* ハードル：1台目まで、台と台の間、最後の台からゴールまで。間は1台あたりの時間も出す */
+function hurdleSegments(r) {
+  const p = Object.entries(r.sp)
+    .map(([k, t]) => [parseInt(k), +t])
+    .filter(([k, t]) => k > 0 && t > 0)
+    .sort((a, b) => a[0] - b[0]);
+  if (!p.length) return [];
+  let [n, t] = [0, 0];
+  const out = p.map(([N, T_]) => {
+    const o = {
+      k: n ? `${n}〜${N}台目` : `スタート〜${N}台目`,
+      t: T_ - t,
+      about: n ? `1台あたり ${((T_ - t) / (N - n)).toFixed(2)}秒` : '',
+      order: n,
+    };
+    [n, t] = [N, T_];
+    return o;
+  });
+  return [...out, { k: `${n}台目〜ゴール`, t: r.time - t, about: '', order: n }];
+}
 /* 通過タイムから区間ごとの時間を出す */
 function splitSegments(r) {
   if (!isRunEvent(r.dist) || !r.sp) return [];
+  if (eventInfo(r.dist).hs) return hurdleSegments(r);
   const p = Object.entries(r.sp)
     .map(([d, t]) => [+d, +t])
     .filter(([d, t]) => d < +r.dist && t > 0)
@@ -79,7 +100,7 @@ function splitSegments(r) {
   let d = 0,
     t = 0;
   return p.map(([D, T_]) => {
-    const o = { k: `${d}〜${D}m`, t: T_ - t, v: (D - d) / (T_ - t) };
+    const o = { k: `${d}〜${D}m`, t: T_ - t, about: ((D - d) / (T_ - t)).toFixed(2) + ' m/s', order: d };
     d = D;
     t = T_;
     return o;
@@ -91,8 +112,11 @@ const recordDetails = r =>
       Object.keys(r.sp).length &&
       '通過 ' +
         Object.entries(r.sp)
-          .map(([d, t]) => d + 'm ' + (+t).toFixed(2))
+          .map(([d, t]) => splitLabel(d) + ' ' + (+t).toFixed(2))
           .join('・'),
+    halfText(r),
+    r.steps,
+    r.series && '試技 ' + r.series,
     r.gear,
     r.place,
     r.sky,
@@ -101,8 +125,8 @@ const recordDetails = r =>
     .join('　');
 function drawSegments(l) {
   const G = {};
-  l.forEach(r => splitSegments(r).forEach(g => (G[g.k] ??= []).push({ d: r.date, t: g.t, v: g.v })));
-  const K = Object.keys(G).sort((a, b) => parseFloat(a) - parseFloat(b));
+  l.forEach(r => splitSegments(r).forEach(g => (G[g.k] ??= []).push({ d: r.date, ...g })));
+  const K = Object.keys(G).sort((a, b) => G[a][0].order - G[b][0].order);
   byId('segD').hidden = !K.length;
   setHtml(
     byId('segs'),
@@ -117,7 +141,7 @@ function drawSegments(l) {
               8 + (q.length < 2 ? 0.5 : i / (q.length - 1)) * 124,
               48 - (M > m ? (M - x.t) / (M - m) : 0.5) * 36,
             ]);
-          return `<div class="item row sp"><span><b>${k}</b><br><span class="s">${z.v.toFixed(2)} m/s</span></span><svg viewBox="0 0 140 56" width="120" height="48" aria-hidden="true"><path d="M${P.map(p => p.join(' ')).join('L')}" fill="none" stroke="var(--act)" stroke-width="2.5"/>${P.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--act)"/>`).join('')}</svg><span style="text-align:right"><span class="t">${z.t.toFixed(2)}</span><br><span class="s">${q.length > 1 ? `最初から ${z.t - a > 0 ? '+' : ''}${(z.t - a).toFixed(2)}秒` : '1回目'}</span></span></div>`;
+          return `<div class="item row sp"><span><b>${k}</b><br><span class="s">${z.about}</span></span><svg viewBox="0 0 140 56" width="120" height="48" aria-hidden="true"><path d="M${P.map(p => p.join(' ')).join('L')}" fill="none" stroke="var(--act)" stroke-width="2.5"/>${P.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--act)"/>`).join('')}</svg><span style="text-align:right"><span class="t">${z.t.toFixed(2)}</span><br><span class="s">${q.length > 1 ? `最初から ${z.t - a > 0 ? '+' : ''}${(z.t - a).toFixed(2)}秒` : '1回目'}</span></span></div>`;
         }).join('')}`
       : '',
   );
@@ -201,10 +225,78 @@ const eventList = () => store.settings.main?.dists || ['60', '100', '200', '400'
 const EVENT_EDIT_BUTTON =
   '<button type="button" data-act="dists" aria-label="距離や種目を追加・削除">＋ −</button>';
 const customEvents = () => store.settings.main?.evs || {};
-const isRunEvent = d => /^\d+(\.\d+)?$/.test(d);
-const eventName = d => (isRunEvent(d) ? d + 'm' : customEvents()[d]?.n || '計測');
-const eventUnit = d => (isRunEvent(d) ? '秒' : customEvents()[d]?.u || '');
-const isHigherBetter = d => !isRunEvent(d) && !!customEvents()[d]?.hi;
+const isFlatEvent = d => /^\d+(\.\d+)?$/.test(d);
+/* 種目の性質。ハードルと跳躍は texts.js の PRESET_EVENTS、自分で足した計測は設定の evs にある */
+const eventInfo = d =>
+  PRESET_EVENTS[d] ||
+  (isFlatEvent(d)
+    ? { n: d + 'm', g: 'sprint', u: '秒', m: +d, wind: +d <= 200, ex: d === '400' ? '52.00' : d === '200' ? '23.50' : d === '60' ? '7.20' : '11.50' }
+    : { n: '計測', u: '', g: 'other', wind: true, ...customEvents()[d] });
+/* タイムを計る種目か（平らな距離とハードル） */
+const isRunEvent = d => !!eventInfo(d).m;
+const isJumpEvent = d => eventInfo(d).g === 'jump';
+const eventName = d => eventInfo(d).n;
+const eventUnit = d => eventInfo(d).u;
+const isHigherBetter = d => !!eventInfo(d).hi;
+const eventHint = d => eventInfo(d).ex || eventUnit(d) || '数値';
+/* その仲間の種目を選んでいるか。ハードルや跳躍の欄は、選んだ人にだけ出す */
+/* bend はカーブのある距離（200m以上）、long は400m */
+const hasGroup = g =>
+  !g ||
+  eventList().some(d => {
+    const e = eventInfo(d);
+    return g === 'bend' ? e.m >= 200 : g === 'long' ? e.m === 400 : e.g === g;
+  });
+const phaseList = (...more) => [
+  ...new Set([...PHASES, ...Object.keys(GROUP_PHASES).filter(hasGroup).flatMap(g => GROUP_PHASES[g]), ...more.filter(Boolean)]),
+];
+/* 跳躍の「6m50」は 6.50 と読む */
+const plainValue = (d, text) =>
+  isJumpEvent(d) ? String(text).normalize('NFKC').replace(/(\d+)\s*[mM]\s*(\d{2})(?!\d)/g, '$1.$2') : String(text);
+/* 入れ間違いの知らせ。正しければ空 */
+const valueProblem = (d, t) => {
+  const { n, max } = eventInfo(d);
+  if (max && !(t > 0 && t < max)) return `${n}はメートルで入れてください（例 ${eventHint(d)}）`;
+  return isRunEvent(d) && !(t >= 1 && t < 6000) ? `タイムは秒で入れてください（例 ${eventHint(d)}）` : '';
+};
+/* 「110mH」「走幅跳」のような文字から、選んでいる種目を探す */
+function eventFromText(text) {
+  const s = String(text || '').normalize('NFKC'),
+    L = eventList(),
+    named = L.filter(d => !isFlatEvent(d) && s.includes(eventName(d)))[0];
+  if (named || /H|ハードル|跳/.test(s)) return named;
+  return L.find(d => d === String(parseNumber(s)));
+}
+/* 通過タイムを入れる所：100mまでは 30m と 60m、200mと400mは途中の距離、ハードルは台数。
+ * もう入っている通過（sp）があれば、その欄も出して消えないようにする */
+const splitKeys = (d, sp) => {
+  const { hs, m } = eventInfo(d),
+    base = hs
+      ? hs === 5
+        ? ['1H', '3H', '5H']
+        : ['1H', '5H', '10H']
+      : !isRunEvent(d)
+        ? []
+        : m >= 400
+          ? ['100', '200', '300']
+          : m >= 200
+            ? ['60', '100']
+            : ['30', '60'];
+  return [...new Set([...base, ...Object.keys(sp || {})])].sort((a, b) => parseInt(a) - parseInt(b));
+};
+const SPLIT_EXAMPLES = { 30: '4.20', 60: '7.20', 100: '11.50', 200: '24.00', 300: '37.00' };
+/* 200mと400m：真ん中の通過から、前半と後半とその差を出す */
+const halfTimes = (d, time, half) => {
+  if (!(half > 0 && half < time)) return null;
+  const back = Math.round((time - half) * 100) / 100,
+    diff = Math.round((back - half) * 100) / 100;
+  return { half, back, diff, diffText: (diff > 0 ? '+' : diff < 0 ? '−' : '±') + Math.abs(diff).toFixed(2) };
+};
+const halfText = r => {
+  const h = ['200', '400'].includes(r.dist) && halfTimes(r.dist, r.time, +r.sp?.[r.dist / 2]);
+  return h ? `前半${h.half.toFixed(2)}・後半${h.back.toFixed(2)}（差 ${h.diffText}秒）` : '';
+};
+const splitLabel = k => (k.endsWith('H') ? k.slice(0, -1) + '台目' : k + 'm');
 const isBetter = (a, b) => (isHigherBetter(a.dist) ? a.time > b.time : a.time < b.time);
 function setCurrentEvent(d) {
   currentEvent = d;
@@ -217,15 +309,15 @@ function setCurrentEvent(d) {
 }
 /* すぐ記録：数字だけで保存。計り方は前回と同じにする */
 async function addQuickRecords(txt, date, memo) {
-  const v = String(txt)
+  const v = plainValue(currentEvent, txt)
     .normalize('NFKC')
     .split(/[^0-9.]+/)
     .filter(Boolean)
     .map(Number)
     .filter(t => t > 0 && t < 1e5);
-  if (!v.length) return (showToast('数字を入れてください（例 11.50）'), false);
-  if (isRunEvent(currentEvent) && v.some(t => t < 1 || t >= 6000))
-    return (showToast('タイムは秒で入れてください（例 11.50）'), false);
+  if (!v.length) return (showToast(`数字を入れてください（例 ${eventHint(currentEvent)}）`), false);
+  const problem = v.map(t => valueProblem(currentEvent, t)).find(Boolean);
+  if (problem) return (showToast(problem), false);
   const l = currentRecords('practice'),
     b = bestRecord(l),
     how = l.at(-1)?.how || '手動';
@@ -280,8 +372,8 @@ const askResultHtml = () =>
 const addRace = pre => openEditor('records', null, { kind: 'race', how: '電動', ...pre });
 onClick('raceresult', id => {
   const m = store.meets[id],
-    d = String(parseNumber(m.dist));
-  addRace({ meet: m.name, date: m.date, ...(eventList().includes(d) && { dist: d }) });
+    d = eventFromText(m.dist);
+  addRace({ meet: m.name, date: m.date, ...(d && { dist: d }) });
 });
 ACTIONS.addrace = () => addRace();
 ACTIONS.addpractice = () => openEditor('records', null, { kind: 'practice' });
@@ -318,7 +410,7 @@ function drawRecords() {
       )
       .join('') + EVENT_EDIT_BUTTON,
   );
-  byId('rqt').placeholder = isRunEvent(currentEvent) ? '11.50' : eventUnit(currentEvent) || '数値';
+  byId('rqt').placeholder = eventHint(currentEvent);
   setHtml(byId('raceask'), askResultHtml());
   const kind = shownKind(),
     all = shownRecords(),
@@ -360,7 +452,7 @@ function drawRecords() {
             ? 'この条件に合う記録はありません。'
             : kind === 'race'
               ? `${name}の大会の記録はまだありません。大会名、順位、風も残せます。`
-              : `${name}の練習の記録はまだありません。タイムを入れて「記録」を押すと、線グラフになります。`
+              : `${name}の練習の記録はまだありません。${isRunEvent(currentEvent) ? 'タイム' : '数字'}を入れて「記録」を押すと、線グラフになります。`
         }</p>`,
   );
   drawChart(l, b, g);
@@ -492,12 +584,14 @@ function metresPerRep(m) {
   };
   return f(m.detail) || f(m.name);
 }
+const volumeZones = () => (hasGroup('jump') ? [...VOLUME_ZONES, '跳躍'] : VOLUME_ZONES);
 function volumeZone(m) {
   if (m.q) return m.q;
   const n = m.name;
   if (/テンポ|流し|ジョグ|ウォーク|ウィンド/.test(n)) return 'テンポ';
+  // 跳躍の種目を選んでいる人には、跳躍の本数として数える
+  if (/バウンディング|ジャンプ|ホッピング|跳/.test(n)) return hasGroup('jump') ? '跳躍' : 'その他';
   if (/スキップ|ハードル|ドリル|もも上げ|壁/.test(n)) return 'ドリル';
-  if (/バウンディング|ジャンプ|ホッピング/.test(n)) return 'その他';
   const k = menuLibrary().find(l => l.name === n)?.kind;
   return k === 'ドリル' ? 'ドリル' : k === '補強' ? 'その他' : metresPerRep(m) ? '全力' : 'その他';
 }
@@ -509,15 +603,19 @@ const repsDone = m => {
   return Math.max((m.c || 0) + partial, timed) || (m.done ? e.n : 0);
 };
 function volume(from, to) {
-  const o = { 全力: 0, テンポ: 0, ドリル: 0, その他: 0, n: 0, days: 0 };
+  const o = { 全力: 0, テンポ: 0, ドリル: 0, その他: 0, 跳躍: 0, n: 0, jumps: 0, days: 0 };
   for (const d in store.sessions) {
     if (d < from || d > to) continue;
     let any = 0;
     sessionOf(d).items.forEach(m => {
       const n = repsDone(m),
-        x = metresPerRep(m) * n;
+        x = metresPerRep(m) * n,
+        z = volumeZone(m);
+      if (z === '跳躍' && n) {
+        o.jumps += n;
+        any = 1;
+      }
       if (!x) return;
-      const z = volumeZone(m);
       o[z] += x;
       any = 1;
       if (z === '全力') o.n += n;
@@ -564,6 +662,18 @@ function drawVolume() {
     msg.push(
       `全力で走った距離が、これまでの週の平均（${Math.round(av)}m）の${(cur.全力 / av).toFixed(1)}倍です。急に増えているので、疲れが残っていないか気をつけてください。`,
     );
+  const jumpAverage = pr.length ? average(pr.map(w => w.jumps)) : 0,
+    jumper = hasGroup('jump');
+  if (jumper && jumpAverage > 0 && cur.jumps > jumpAverage * 1.5 && cur.jumps >= 20)
+    msg.push(
+      `跳躍の本数が、これまでの週の平均（${Math.round(jumpAverage)}本）の${(cur.jumps / jumpAverage).toFixed(1)}倍です。膝やすねに張りがないか気をつけてください。`,
+    );
+  // 全力に近い練習のあとは、48時間はあけるのが目安（theory.js の haugen）
+  const lastDays = [dayAgo(1), T].map(d => volume(d, d).全力);
+  if (lastDays.every(m => m >= 100))
+    msg.push(
+      `昨日（${lastDays[0]}m）と今日（${lastDays[1]}m）、続けて全力で走っています。全力の練習のあとは、48時間ほどあけるのが目安です。`,
+    );
   if (dd <= 14)
     msg.push(
       `${m0.name}まで${dd ? `あと${dd}日です` : '、今日が当日です'}。疲れを残さない量になっているか確かめましょう。`,
@@ -586,7 +696,7 @@ function drawVolume() {
     byId('vol'),
     !any
       ? '<p class="empty">日誌で「30m×4本」のように書いて完了にすると、走った距離がここにたまります。</p>'
-      : `${msg.map(t => `<p class="warn">${escapeHtml(t)}</p>`).join('')}<div class="nums"><div>今週の全力<b>${cur.全力}</b>m（${cur.n}本）</div><div>テンポ<b>${cur.テンポ}</b>m</div><div>ドリル<b>${cur.ドリル}</b>m</div><div>先週の全力<b>${W[6].全力}</b>m</div></div>
+      : `${msg.map(t => `<p class="warn">${escapeHtml(t)}</p>`).join('')}<div class="nums"><div>今週の全力<b>${cur.全力}</b>m（${cur.n}本）</div><div>テンポ<b>${cur.テンポ}</b>m</div><div>ドリル<b>${cur.ドリル}</b>m</div><div>先週の全力<b>${W[6].全力}</b>m</div>${jumper ? `<div>今週の跳躍<b>${cur.jumps}</b>本</div><div>先週の跳躍<b>${W[6].jumps}</b>本</div>` : ''}</div>
  <div class="lg">${series.map(c => `<span><i style="background:${c[1]}"></i>${c[0]}</span>`).join('')}</div><svg viewBox="0 0 350 262" style="width:100%;display:block;margin-top:10px" role="img" aria-label="週ごとの走った距離の線グラフと、調子、張り"><line x1="44" x2="350" y1="170" y2="170" stroke="var(--line)"/>${series
    .map(
      ([k, color], n) =>
@@ -616,71 +726,200 @@ const windCorrected = (t, w) => t * (1.027 - 0.027 * (1 - (w * t) / 100) ** 2);
  * タイムと風を入れると、風がなかったら何秒か、ベストとの差、平均速度をまとめて出し、そのまま結果に残せる */
 const todayMeet = () => listDocs('meets').find(m => m.date === todayISO());
 const isRaceDay = () => !!todayMeet() || listDocs('races').some(x => x.date === todayISO());
-const raceCalc = { d: '', t: '', w: '', n: '' };
+const raceCalc = { d: '', t: '', w: '', n: '', h: '' }; // h は400mの200m通過
 function raceCalcHtml() {
-  const l = eventList().filter(isRunEvent),
-    planned = String(parseNumber(todayMeet()?.dist));
+  const l = eventList().filter(d => isRunEvent(d) || isJumpEvent(d)),
+    planned = eventFromText(todayMeet()?.dist);
   if (!l.includes(raceCalc.d)) raceCalc.d = l.includes(planned) ? planned : l.includes('100') ? '100' : l[0] || '100';
+  const { wind, hs, vert } = eventInfo(raceCalc.d),
+    jump = isJumpEvent(raceCalc.d),
+    try_ = (k, t, go = '') => `<button type="button" class="${go}" data-try="${k}">${t}</button>`;
   const next = listDocs('races')
     .filter(x => x.date === todayISO())
     .flatMap(racePlan)
     .sort((a, b) => a.at - b.at)
     .find(x => x.at > minutesNow());
   const field = (k, label, hint) =>
-    `<label>${label}<input id="rc-${k}" data-racecalc="${k}" ${k === 'w' ? '' : 'inputmode="decimal"'} placeholder="${hint}" value="${escapeHtml(raceCalc[k])}" autocomplete="off"></label>`;
-  return `<div class="card w" id="raceday"><div class="row sp"><b>大会当日${todayMeet() ? '　' + escapeHtml(todayMeet().name) : ''}</b><button class="txt" data-helpone="raceday" aria-label="使い方">？ 使い方</button></div>
+    `<label>${label}<input id="rc-${k}" data-racecalc="${k}" ${k === 'w' || (k === 'n' && hs) ? '' : 'inputmode="decimal"'} placeholder="${hint}" value="${escapeHtml(raceCalc[k])}" autocomplete="off"></label>`;
+  return `<div class="card w" id="raceday"><div class="row sp"><b>大会当日${todayMeet() ? '　' + escapeHtml(todayMeet().name) : ''}</b><button class="txt" data-helpone="${jump ? 'jumpday' : 'raceday'}" aria-label="使い方">？ 使い方</button></div>
  ${next ? `<p class="m0">次は <b>${clockTime(next.at)}　${escapeHtml(next.t)}</b></p>` : ''}
- ${tipHtml('raceday')}
- <h3 class="up12">走ったら、すぐ計算</h3>
- <div class="g"><label>種目<select id="rc-d" data-racecalc="d">${(l.length ? l : ['100']).map(d => `<option value="${d}" ${d === raceCalc.d ? 'selected' : ''}>${d}m</option>`).join('')}</select></label>${field('t', 'タイム（秒）', '11.50')}${field('w', '風（m/s）', '+1.2')}${field('n', '歩数（任意）', '50')}</div>
+ ${jump ? '' : tipHtml('raceday')}
+ <h3 class="up12">${jump ? '1本ごとに足す' : '走ったら、すぐ計算'}</h3>
+ <div class="g"><label>種目<select id="rc-d" data-racecalc="d">${(l.length ? l : ['100']).map(d => `<option value="${d}" ${d === raceCalc.d ? 'selected' : ''}>${escapeHtml(eventName(d))}</option>`).join('')}</select></label>${field('t', jump ? (vert ? '高さ（m）' : '記録（m）') : 'タイム（秒）', eventHint(raceCalc.d))}${wind ? field('w', '風（m/s）', '+1.2') : ''}${raceCalc.d === '400' ? field('h', '200m通過（任意）', '24.80') : ''}${jump ? '' : field('n', hs ? '歩数・リズム（任意）' : '歩数（任意）', hs ? '1台目 8歩' : String(Math.round(eventInfo(raceCalc.d).m / 2)))}</div>
+ ${jump ? `<div class="row up12 tries">${vert ? try_('o', '○ 成功', 'go') + try_('x', '× 失敗') : try_('o', '足す', 'go') + try_('x', '× ファウル')}${try_('-', '− パス')}</div>` : ''}
  <div id="rc-o" aria-live="polite"></div>
  ${markList().length ? `<h3 class="up18">足合わせ</h3>${markList().map(m => markHtml(m)).join('')}` : ''}
  <div class="row up10"><button data-open="meet/mark">${markList().length ? '足合わせを直す' : '足合わせを書く'}</button><button data-open="meet/list">持ち物</button><button data-open="meet/day">時刻の逆算</button></div></div>`;
 }
+/* ---- 跳躍の試技 ----
+ * 設定の tries に { date, LJ: [{ r: 'o' か 'x' か '-', m 記録, w 風 }] } の形で、その日の分だけ持つ。
+ * 途中で画面を閉じても消えない */
+const triesOf = d => {
+  const t = store.settings.main?.tries;
+  return t?.date === todayISO() && Array.isArray(t[d]) ? t[d].filter(isPlainObject) : [];
+};
+const saveTries = (d, list) => {
+  const t = store.settings.main?.tries;
+  return saveSettings({ tries: { ...(t?.date === todayISO() ? t : { date: todayISO() }), [d]: list } });
+};
+const signed = w => (w > 0 ? '+' : w < 0 ? '−' : '±') + Math.abs(w).toFixed(1);
+/* 「× / 6.82(+1.1)」。高さの種目は、同じ高さをまとめて「1.80 ○ / 1.85 ×○」 */
+function seriesText(d, list) {
+  const sign = { o: '○', x: '×', '-': '−' };
+  if (!eventInfo(d).vert)
+    return list
+      .map(x => (x.r === 'o' ? x.m.toFixed(2) + (x.w == null ? '' : `(${signed(x.w)})`) : sign[x.r]))
+      .join(' / ');
+  const rows = [];
+  for (const x of list)
+    if (rows.at(-1)?.m === x.m) rows.at(-1).t += sign[x.r];
+    else rows.push({ m: x.m, t: sign[x.r] });
+  return rows.map(x => x.m.toFixed(2) + ' ' + x.t).join(' / ');
+}
+/* 最後に成功してから、続けて失敗した数（パスは数えない） */
+const failsInRow = list =>
+  list.slice(list.findLastIndex(x => x.r === 'o') + 1).filter(x => x.r === 'x').length;
+const farthest = list => list.filter(x => x.r === 'o').reduce((a, x) => (!a || x.m > a.m ? x : a), null);
+onClick('try', async r => {
+  const d = raceCalc.d,
+    { vert, wind } = eventInfo(d),
+    m = parseNumber(plainValue(d, raceCalc.t)),
+    w = parseNumber(raceCalc.w),
+    list = triesOf(d);
+  // 幅の種目のファウルとパスは、数字がいらない
+  if (r === 'o' || vert) {
+    const problem = valueProblem(d, m);
+    if (problem) return showToast(problem);
+  }
+  if (vert && failsInRow(list) >= 3) return showToast('3回続けて失敗しています。違うときは「1つ戻す」で直せます');
+  const one = { r, ...((r === 'o' || vert) && { m: Math.round(m * 100) / 100 }) };
+  if (r === 'o' && wind) one.w = raceCalc.w.trim() && !isNaN(w) ? w : null;
+  // 失敗した高さは、続けて押せるように残す
+  if (!vert || r !== 'x')
+    for (const k of ['t', 'w']) {
+      raceCalc[k] = '';
+      if (byId('rc-' + k)) byId('rc-' + k).value = '';
+    }
+  await saveTries(d, [...list, one]);
+});
+ACTIONS.tryundo = () => saveTries(raceCalc.d, triesOf(raceCalc.d).slice(0, -1));
+const saveJump = x =>
+  addRace({
+    meet: todayMeet()?.name || '',
+    dist: raceCalc.d,
+    time: x.m,
+    wind: x.w ?? '',
+    series: seriesText(raceCalc.d, triesOf(raceCalc.d)),
+  });
+ACTIONS.jumpsave = () => saveJump(farthest(triesOf(raceCalc.d)));
+ACTIONS.jumplegal = () => saveJump(farthest(triesOf(raceCalc.d).filter(x => isLegalWind({ wind: x.w }))));
+function drawTries(out) {
+  const d = raceCalc.d,
+    { vert } = eventInfo(d),
+    list = triesOf(d),
+    top = farthest(list),
+    legal = farthest(list.filter(x => isLegalWind({ wind: x.w }))),
+    fails = vert ? failsInRow(list) : 0,
+    races = listDocs('records').filter(x => x.dist === d && recordKind(x) === 'race'),
+    // 今日の分を残したあとも、それまでのベストと比べる
+    best = bestRecord(races.filter(x => x.date < todayISO())),
+    saved = x => x && races.some(y => y.date === todayISO() && y.time === x.m),
+    diff = best && legal && Math.round((legal.m - best.time) * 100) / 100;
+  byId('fab').hidden = currentView !== 'home' || !!list.length;
+  if (!list.length)
+    return setHtml(
+      out,
+      `<p class="s up8 m0">${vert ? '高さを入れて、1回ごとに押します。' : '記録と風を入れて「足す」。ファウルとパスは、そのまま押します。'}</p>`,
+    );
+  setHtml(
+    out,
+    `<p class="markpos" id="trylist">${escapeHtml(seriesText(d, list))}</p><button class="txt" data-act="tryundo">1つ戻す</button>` +
+      (top
+        ? figuresHtml([
+            ['今日の一番', top.m.toFixed(2), 'm'],
+            ...(best && legal ? [[top === legal ? '大会ベストとの差' : `公認の${legal.m.toFixed(2)}とベストの差`, (diff > 0 ? '+' : diff < 0 ? '−' : '±') + Math.abs(diff).toFixed(2), 'm']] : []),
+          ])
+        : '') +
+      (fails >= 3
+        ? '<p class="warn">3回続けて失敗したので、この種目は終わりです。</p>'
+        : fails
+          ? `<p class="s">あと${3 - fails}回続けて失敗すると終わりです。</p>`
+          : '') +
+      (top && top !== legal
+        ? `<p class="warn">${top.m.toFixed(2)}は風が+2.0m/sを超えているので、追い風参考です。${legal ? `公認になる一番は${legal.m.toFixed(2)}です。` : ''}</p>`
+        : '') +
+      (diff > 0 ? `<p class="best"><b>${top === legal ? '' : `公認の${legal.m.toFixed(2)}で、`}大会ベスト更新です。</b></p>` : '') +
+      (top ? (saved(top) ? '<p class="s">今日の一番は、大会の記録に残してあります。</p>' : '<button class="go w100" data-act="jumpsave">この記録を残す</button>') : '') +
+      (legal && top !== legal && !saved(legal)
+        ? `<button class="w100 up8" data-act="jumplegal">公認の${legal.m.toFixed(2)}も残す</button>`
+        : ''),
+  );
+}
 function drawRaceCalc() {
   const out = byId('rc-o');
   if (!out) return void (byId('fab').hidden = currentView !== 'home');
+  if (isJumpEvent(raceCalc.d)) return drawTries(out);
   const t = parseNumber(raceCalc.t),
     w = parseNumber(raceCalc.w),
     n = parseNumber(raceCalc.n),
-    d = +raceCalc.d;
+    { m: d, wind: windy } = eventInfo(raceCalc.d),
+    flat = isFlatEvent(raceCalc.d);
   // 結果の下の「この記録を残す」に、右下の＋が重ならないようにする
   byId('fab').hidden = currentView !== 'home' || (t > 3 && t < 600);
   if (!(t > 3 && t < 600)) return setHtml(out, '<p class="s up8 m0">タイムを入れると、ここに結果が出ます。</p>');
   const best = bestRecord(
       listDocs('records').filter(x => x.dist === raceCalc.d && recordKind(x) === 'race'),
     ),
-    hasWind = raceCalc.w.trim() && Math.abs(w) <= 10,
+    hasWind = windy && raceCalc.w.trim() && Math.abs(w) <= 10,
     diff = best && Math.round((t - best.time) * 100) / 100,
-    canCorrect = d === 100 && t > 8 && t < 25 && hasWind;
+    canCorrect = raceCalc.d === '100' && t > 8 && t < 25 && hasWind,
+    half = raceCalc.d === '400' && halfTimes('400', t, parseNumber(raceCalc.h));
   setHtml(
     out,
     figuresHtml([
       ...(canCorrect ? [['無風なら 約', windCorrected(t, w).toFixed(2), '秒']] : []),
       ...(best ? [['大会ベストとの差', (diff > 0 ? '+' : diff < 0 ? '−' : '±') + Math.abs(diff).toFixed(2), '秒']] : []),
+      ...(half ? [['後半の200m', half.back.toFixed(2), '秒'], ['前半との差', half.diffText, '秒']] : []),
       ['平均速度', (d / t).toFixed(2), 'm/秒'],
-      ...(n > 0 ? [['歩幅', (d / n).toFixed(2), 'm'], ['ピッチ', (n / t).toFixed(2), '歩/秒']] : []),
+      ...(flat && n > 0 ? [['歩幅', (d / n).toFixed(2), 'm'], ['ピッチ', (n / t).toFixed(2), '歩/秒']] : []),
     ]) +
       (hasWind && w > 2 ? '<p class="warn">風が+2.0m/sを超えているので、追い風参考です。公認のベストにはなりません。</p>' : '') +
       (best && diff < 0 && !(hasWind && w > 2) ? '<p class="best"><b>大会ベスト更新です。</b></p>' : '') +
-      (canCorrect ? '<p class="s">「無風なら」は計算式による目安です。</p>' : d === 100 ? '<p class="s">風を入れると、無風なら何秒かも出ます。</p>' : '') +
-      '<button class="go w100" data-act="raceresultnow">この記録を残す</button>',
+      (canCorrect ? '<p class="s">「無風なら」は計算式による目安です。</p>' : raceCalc.d === '100' ? '<p class="s">風を入れると、無風なら何秒かも出ます。</p>' : '') +
+      '<button class="go w100" data-act="raceresultnow">この記録を残す</button><button class="txt" data-act="calcclear">入力を消す</button>',
   );
 }
 document.addEventListener('input', e => {
   const k = e.target.dataset?.racecalc;
   if (!k) return;
+  const before = eventInfo(raceCalc.d).g;
   raceCalc[k] = e.target.value;
-  drawRaceCalc();
+  if (k !== 'd') return drawRaceCalc();
+  // 種目で入れる欄が変わる。仲間が違えば、前の数字は消す
+  if (eventInfo(raceCalc.d).g !== before) Object.assign(raceCalc, { t: '', w: '', n: '', h: '' });
+  render();
 });
+/* 計算の欄を空にする。フォーカスがある欄は描き直しでは変わらないので、直接空にする */
+const clearRaceCalc = () => {
+  for (const k of ['t', 'w', 'n', 'h']) {
+    raceCalc[k] = '';
+    if (byId('rc-' + k)) byId('rc-' + k).value = '';
+  }
+  drawRaceCalc();
+};
+ACTIONS.calcclear = clearRaceCalc;
 ACTIONS.raceresultnow = () => {
   const w = parseNumber(raceCalc.w);
   addRace({
+    fromCalc: true, // 保存できたら計算の欄を空にする印。記録には残さない
     meet: todayMeet()?.name || '',
     dist: raceCalc.d,
     time: parseNumber(raceCalc.t),
     wind: raceCalc.w.trim() && !isNaN(w) ? w : '',
-    memo: raceCalc.n.trim() ? raceCalc.n.trim() + '歩' : '',
+    ...(raceCalc.d === '400' && parseNumber(raceCalc.h) > 0 && { sp: { 200: parseNumber(raceCalc.h) } }),
+    ...(isFlatEvent(raceCalc.d)
+      ? { memo: raceCalc.n.trim() ? raceCalc.n.trim() + '歩' : '' }
+      : { steps: raceCalc.n.trim() }),
   });
 };
 byId('f-st').oninput = () => {
@@ -716,15 +955,16 @@ byId('f-w').oninput = () => {
     ]) + (w > 2 ? '<p class="s">追い風が2.0m/sを超えるので、公認記録ではなく追い風参考です。</p>' : ''),
   );
 };
-/* 手動計時を電動計時の目安に直す。足す秒数は距離の選択肢の値（100m・200mは0.24、400mは0.14） */
+/* 手動計時を電動計時の目安に直す。0.1秒単位に切り上げてから、距離の選択肢の値を足す（200mまでは0.24、400mは0.14） */
 byId('f-h').oninput = () => {
   const t = parseNumber(byId('h-t').value),
-    add = +byId('h-d').value;
+    add = +byId('h-d').value,
+    up = Math.ceil(Math.round(t * 100) / 10) / 10;
   setHtml(
     byId('h-o'),
-    t > 8 && t < 200
-      ? figuresHtml([['電動なら 約', (t + add).toFixed(2), '秒']]) +
-          `<p class="s">手動のタイムに${add}秒を足した目安です。動き出しに合わせて押した練習のタイムは、大会との差がもっと大きくなります。</p>`
+    t > 3 && t < 200
+      ? figuresHtml([['電動なら 約', (up + add).toFixed(2), '秒']]) +
+          `<p class="s">${up - t > 0.001 ? `手動のタイムは0.1秒単位に切り上げて（${up.toFixed(1)}）、` : '手動のタイムに'}${add}秒を足した目安です。動き出しに合わせて押した練習のタイムは、大会との差がもっと大きくなります。</p>`
       : '',
   );
 };
@@ -754,4 +994,4 @@ onSubmit('rqf', async () => {
   render();
 });
 
-fileReady('records.js', '1.7');
+fileReady('records.js', '1.12');

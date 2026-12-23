@@ -247,7 +247,7 @@ function drawInsights() {
   });
   if (g[0].length > 1 && g[1].length > 1)
     o.push(
-      `調子が良い日の${escapeHtml(eventName(currentEvent))}は平均${average(g[0]).toFixed(2)}秒（${g[0].length}回）、それ以外の日は${average(g[1]).toFixed(2)}秒（${g[1].length}回）です。`,
+      `調子が良い日の${escapeHtml(eventName(currentEvent))}は平均${average(g[0]).toFixed(2)}${eventUnit(currentEvent)}（${g[0].length}回）、それ以外の日は${average(g[1]).toFixed(2)}${eventUnit(currentEvent)}（${g[1].length}回）です。`,
     );
   setHtml(byId('insight'), o.map(t => `<p class="warn">${t}</p>`).join(''));
 }
@@ -276,4 +276,4 @@ onClick('care', name => {
   drawCare();
 });
 
-fileReady('condition.js', '1.7');
+fileReady('condition.js', '1.12');

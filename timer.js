@@ -241,6 +241,7 @@ function drawClock() {
       byId('ckA2'),
       (sw && ps && !timer.ready
         ? `<p style="margin:18px 0 8px;font-weight:700">この時間を記録に残す</p><div class="seg">${eventList()
+            .filter(d => !isJumpEvent(d))
             .map(d => `<button data-clock="rec/${d}">${escapeHtml(eventName(d))}</button>`)
             .join('')}</div>`
         : '') +
@@ -930,4 +931,4 @@ onClick('timepreset', v => {
   else pickTemplate(kind, +x);
 });
 
-fileReady('timer.js', '1.7');
+fileReady('timer.js', '1.12');

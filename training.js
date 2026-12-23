@@ -131,15 +131,17 @@ const PRESET_LIBRARY = PRESET_MENUS.map((l, i) => ({
   phase: l[4],
   point: l[5],
   miss: l[6],
+  g: l[7],
 }));
 const menuLibrary = () =>
   [
-    ...PRESET_LIBRARY.map(p => ({ ...p, ...store.drills[p.id] })),
+    // ハードルと跳躍の練習は、その種目を選んだ人か、自分で直した人にだけ出す
+    ...PRESET_LIBRARY.filter(p => hasGroup(p.g) || store.drills[p.id]).map(p => ({ ...p, ...store.drills[p.id] })),
     ...listDocs('drills').filter(d => !/^p\d+$/.test(d.id)),
   ]
     .filter(d => !d.hide)
     .map(d => ({ ...d, kind: d.kind || 'マイメニュー' }));
-const menuKinds = () => [...new Set(['ドリル', 'スプリント', '補強', ...menuLibrary().map(l => l.kind)])];
+const menuKinds = () => [...new Set(['スプリント', 'ドリル', 'ジャンプ', '補強', ...menuLibrary().map(l => l.kind)])];
 const sortedSets = () =>
   listDocs('sets').sort(
     (a, b) => (a.wd === '' ? 9 : (+a.wd + 6) % 7) - (b.wd === '' ? 9 : (+b.wd + 6) % 7) || a.at - b.at,
@@ -218,13 +220,14 @@ function drawMenu() {
       .filter(x => x[1].length)
       .map(
         ([k, q]) =>
-          `<h3 class="up18">${escapeHtml(k)}</h3>` +
+          `<details class="fold" data-id="k-${escapeHtml(k)}"><summary>${escapeHtml(k)}（${q.length}）</summary>` +
           q
             .map(
               l =>
                 `<div class="item row sp"><span class="grow200"><b>${escapeHtml(l.name)}</b><br>${escapeHtml(l.detail)}</span><span class="nw"><button class="txt" data-edit="drills/${l.id}">編集</button><button class="txt" data-remove="drills/${l.id}">削除</button></span></div>`,
             )
-            .join(''),
+            .join('') +
+          '</details>',
       )
       .join(''),
   );
@@ -339,44 +342,120 @@ setHtml(
 <path d="M304 80L308 36M304 80L306 102L300 124M304 80L328 88L318 108M308 42L292 57L282 47M308 42L320 58L333 50"/></g>
 <g fill="var(--ink)"><circle cx="84" cy="34" r="10"/><circle cx="187" cy="20" r="10"/><circle cx="311" cy="20" r="10"/></g></svg>`,
 );
-let techTag = 'すべて';
-function drawTech() {
-  const q = byId('q').value.normalize('NFKC').trim(),
-    ok = (...t) =>
-      (techTag === 'すべて' || t.slice(0, 2).includes(techTag)) && (!q || t.join(' ').includes(q));
-  setHtml(
-    byId('tags'),
-    ['すべて', '加速', '最大疾走', '維持', ...menuKinds(), '資料']
+/* ---- 図鑑 ----
+ * 4つに分けて出す。言葉で探したときは、全部の中から出す */
+const TECH_SECTIONS = [
+  ['body', '体の使い方'],
+  ['myth', 'よくある誤解'],
+  ['menu', '練習'],
+  ['src', '資料'],
+];
+let techSection = 'body',
+  techTag = 'すべて';
+/* 文中では「Haugenほか 2019」だけを出す。著者がないものは題名のまま */
+const shortSource = t => t.match(/（([^（）]*\d{4})）$/)?.[1] || t;
+/* 探している言葉 */
+const techQuery = () => byId('q').value.trim();
+/* 資料の印。だれでも全文を読める所と、日本語の所を、リンク先で見分ける */
+const sourceMarks = url => [
+  ...(/jaaf\.or|shimane|jstage|nsca-japan|tsukuba/.test(url) ? ['日本語'] : []),
+  ...(/pmc\.ncbi|jaaf\.or|shimane|nsca-japan|tsukuba|sportperfsci|ljmu/.test(url) ? ['全文無料'] : []),
+];
+const sourceLinks = keys =>
+  keys?.length
+    ? `<p class="s">資料：${keys.map(k => `<a href="${SOURCES[k][1]}">${shortSource(SOURCES[k][0])}</a>`).join('、')}</p>`
+    : '';
+const cueRows = (phase, list) =>
+  list
+    .map(
+      x =>
+        `<div class="item row sp"><span class="grow200">${x}</span><button data-techcue="${phase}|${x}">意識に追加</button></div>`,
+    )
+    .join('');
+const techHtml = {
+  body: hit =>
+    TECH_POINTS.filter(t => hasGroup(t.g))
+      .filter(t => hit(t.phase, t.title, t.why, ...t.cues, ...t.form))
       .map(
-        t => `<button data-tag="${escapeHtml(t)}" aria-pressed="${t === techTag}">${escapeHtml(t)}</button>`,
+        t =>
+          `<details class="fold" data-id="${techTag}${techQuery()}-${t.title}" ${techTag === 'すべて' && !techQuery() ? '' : 'open'}><summary>${t.title}</summary><p>${t.why}</p>${t.cues.length ? `<h3>意識する言葉の例</h3>${cueRows(t.phase, t.cues)}` : ''}${t.form.length ? `<h3 class="up18">体の形</h3>${cueRows(t.phase, t.form)}` : ''}${sourceLinks(t.src)}</details>`,
       )
       .join(''),
-  );
-  const a = TECH_POINTS.flatMap(t =>
-      t[2]
-        .filter(x => ok(t[0], '技術', x))
+  myth: hit =>
+    MYTHS.filter(m => hit('', m[0], m[1]))
+      .map(m => `<div class="item"><p class="s m0">よく言われること</p><h3><b>「${m[0]}」</b></h3><p>${m[1]}</p>${sourceLinks(m[2])}</div>`)
+      .join(''),
+  menu: hit => {
+    const guide = TRAINING_GUIDE.filter(x => techTag === 'すべて' && hit('', ...x)),
+      l = menuLibrary().filter(l => hit(l.kind, l.phase || '', l.name, l.detail, l.aim || '', l.point || '', l.miss || ''));
+    return (
+      (guide.length
+        ? `<details class="fold"><summary>走る練習の種類と目安</summary><p class="s">強さは、自分の最高速度に対する割合です。トップ選手の目安なので、合計は少なめから始めてください。</p>${guide
+            .map(
+              x =>
+                `<div class="item"><b>${x[0]}</b>　<span class="s">${x[1]}</span><p class="m0">${x[2]}　${x[3]}<br>レスト${x[4]}　合計${x[5]}<br>次の全力まで${x[6]}</p></div>`,
+            )
+            .join('')}${sourceLinks(['haugen'])}</details>`
+        : '') +
+      l
         .map(
-          x =>
-            `<div class="item row sp"><span class="grow200"><span class="tag">${t[0]}</span> ${x}</span><button data-techcue="${t[0]}|${x}">意識に追加</button></div>`,
-        ),
-    ),
-    b = menuLibrary()
-      .filter(l => ok(l.phase || '', l.kind, l.name, l.detail, l.aim || '', l.point || '', l.miss || ''))
-      .map(
-        l =>
-          `<details class="item"><summary>${escapeHtml(l.name)}</summary><p><span class="tag">${escapeHtml(l.kind)}</span> ${l.phase ? `<span class="tag">${escapeHtml(l.phase)}</span>` : ''}　${escapeHtml(l.detail)}</p><p>${escapeHtml(l.aim)}</p>${l.point ? `<h3>意識するポイント</h3><p>${escapeHtml(l.point)}</p>` : ''}${l.miss ? `<h3>よくある間違い</h3><p>${escapeHtml(l.miss)}</p>` : ''}<div class="row"><button data-add="${escapeHtml(JSON.stringify([l.name, l.detail]))}">${formatDate(currentDay)}の練習に追加</button><span class="nw"><button class="txt" data-edit="drills/${l.id}">編集</button><button class="txt" data-remove="drills/${l.id}">削除</button></span></div></details>`,
-      ),
-    c = SOURCES.filter(x => ok(x[3], '資料', x[0], x[2])).map(
-      x => `<div class="item"><a href="${x[1]}">${x[0]}</a><p>${x[2]}</p></div>`,
+          l =>
+            `<details class="item"><summary>${escapeHtml(l.name)}</summary><p><span class="tag">${escapeHtml(l.kind)}</span> ${l.phase ? `<span class="tag">${escapeHtml(l.phase)}</span>` : ''}　${escapeHtml(l.detail)}</p><p>${escapeHtml(l.aim)}</p>${l.point ? `<h3>意識するポイント</h3><p>${escapeHtml(l.point)}</p>` : ''}${l.miss ? `<h3>よくある間違い</h3><p>${escapeHtml(l.miss)}</p>` : ''}<div class="row"><button data-add="${escapeHtml(JSON.stringify([l.name, l.detail]))}">${formatDate(currentDay)}の練習に追加</button><span class="nw"><button class="txt" data-edit="drills/${l.id}">編集</button><button class="txt" data-remove="drills/${l.id}">削除</button></span></div></details>`,
+        )
+        .join('')
     );
+  },
+  src: hit => {
+    // 日本語で読めるものを先に出す
+    const rows = Object.values(SOURCES)
+      .filter(x => hasGroup(x[4]) && hit(x[3], x[0], x[2], ...sourceMarks(x[1])))
+      .sort((a, b) => sourceMarks(b[1]).includes('日本語') - sourceMarks(a[1]).includes('日本語'))
+      .map(
+        x =>
+          `<div class="item"><a href="${x[1]}">${x[0]}</a> ${sourceMarks(x[1])
+            .map(t => `<span class="tag">${t}</span>`)
+            .join(' ')}<p>${x[2]}</p></div>`,
+      )
+      .join('');
+    return rows && '<p class="s">「日本語」の印がないものは英語です。「全文無料」の印がないものは、要約だけのことがあります。</p>' + rows;
+  },
+};
+function drawTech() {
+  const q = byId('q').value.normalize('NFKC').trim(),
+    tags = q || techSection === 'myth' ? [] : ['すべて', ...(techSection === 'menu' ? menuKinds() : phaseList().slice(1))],
+    button = (attr, k, t, on) => `<button data-${attr}="${escapeHtml(k)}" aria-pressed="${on}">${escapeHtml(t)}</button>`;
+  if (!tags.includes(techTag)) techTag = 'すべて';
+  const hit = (tag, ...t) => (techTag === 'すべて' || tag === techTag) && (!q || (tag + ' ' + t.join(' ')).includes(q));
+  byId('tsec').hidden = !!q;
+  byId('phase').hidden = !!q || techSection !== 'body';
+  byId('techadd').hidden = !!q || techSection !== 'menu';
+  byId('techlinks').hidden = !!q || techSection !== 'src';
+  byId('tags').hidden = !tags.length;
+  setHtml(byId('tsec'), TECH_SECTIONS.map(([k, t]) => button('techsec', k, t, k === techSection)).join(''));
+  setHtml(byId('tags'), tags.map(t => button('tag', t, t, t === techTag)).join(''));
   setHtml(
     byId('tech'),
-    (a.length ? '<h2>局面ごとのポイント</h2>' + a.join('') : '') +
-      (b.length ? '<h2>ドリルと練習</h2>' + b.join('') : '') +
-      (c.length ? '<h2>資料の要約</h2>' + c.join('') : '') ||
-      '<p class="empty">見つかりませんでした。別の言葉で探してください。</p>',
+    (q
+      ? TECH_SECTIONS.map(([k, t]) => [t, techHtml[k](hit)])
+          .filter(x => x[1])
+          .map(([t, html]) => `<h2>${t}</h2>${html}`)
+          .join('')
+      : techHtml[techSection](hit)) || '<p class="empty">見つかりませんでした。別の言葉で探してください。</p>',
   );
 }
+/* 練習量の画面から、図鑑の「練習の種類と目安」を開いた形で出す */
+ACTIONS.guide = () => {
+  techSection = 'menu';
+  techTag = 'すべて';
+  byId('q').value = '';
+  showView('tech');
+  byId('tech').querySelector('details').open = true;
+};
+onClick('techsec', k => {
+  techSection = k;
+  techTag = 'すべて';
+  drawTech();
+});
 byId('q').oninput = drawTech;
 const linkItems = a => a.map(l => `<li><a href="${l[1]}">${l[0]}</a></li>`).join('');
 setHtml(byId('links'), linkItems(LINKS));
@@ -626,4 +705,4 @@ onChange('menucheck', (i, el) =>
   }),
 );
 
-fileReady('training.js', '1.7');
+fileReady('training.js', '1.12');

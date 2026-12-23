@@ -13,6 +13,7 @@ const FILES = [
   'base.js',
   'schema.js',
   'texts.js',
+  'theory.js',
   'dialogs.js',
   'records.js',
   'training.js',

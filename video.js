@@ -705,7 +705,7 @@ function drawContactResult() {
                   .join('') || '押したコマを確かめてください。'}`
               : steps < 3
                 ? '<br>あと数歩測ると、平均が確かになります。'
-                : `<br>誤差は1コマ分、約${n(o.err, 3)}秒です。${o.err > 0.01 ? '比べるなら、スローで撮ってください。' : ''}`
+                : `<br>誤差は1コマ分、約${n(o.err, 3)}秒です。${o.err > 0.01 ? '比べるなら、スローで撮ってください。' : o.ct ? 'トップ選手の接地は、最高速度で0.09〜0.11秒、1歩目は約0.21秒です。' : ''}`
           }`
         : '離れるコマまで進めて「離れた」を押します。',
   );
@@ -1042,4 +1042,4 @@ onClick('still', id => openStill(id));
 onClick('layout', setCompareLayout);
 onClick('nudge', v => nudgeCompare(...v.split('/').map(Number)));
 
-fileReady('video.js', '1.7');
+fileReady('video.js', '1.12');

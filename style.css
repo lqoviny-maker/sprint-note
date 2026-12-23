@@ -544,6 +544,26 @@ body::before {
 .readnow {
   margin: 10px 0 0 !important;
 }
+.tries button {
+  flex: 1 0 auto;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+#trylist {
+  margin-top: 14px;
+}
+#tech .fold .item.row {
+  flex-wrap: nowrap;
+}
+#tech .fold .grow200 {
+  flex: 1 1 0;
+  min-width: 0;
+}
+#tech .fold [data-techcue] {
+  flex: none;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
 .markpos {
   margin: 2px 0 0;
   font-size: 19px;

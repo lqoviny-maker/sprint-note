@@ -120,21 +120,26 @@ const EDITORS = {
       ...(recordKind(b) === 'race'
         ? [['meet', '大会名', 'list', [...new Set([...listDocs('meets').map(m => m.name), ...listDocs('records').map(r => r.meet).filter(Boolean)])]]]
         : []),
-      ['time', 'タイム・数値', 'num', '11.50'],
+      ['time', isJumpEvent(b.dist) ? '記録（m）' : 'タイム・数値', 'num', eventHint(b.dist)],
       ['dist', '種目', 'sel', [...new Set([...eventList(), currentEvent])].map(d => [d, eventName(d)])],
       ['date', '日付', 'date'],
-      ['wind', '風（任意）', '', '+0.5'],
+      ...(eventInfo(b.dist).wind ? [['wind', '風（任意）', '', '+0.5']] : []),
       ...(recordKind(b) === 'race'
         ? [
             ['round', 'ラウンド', 'sel', [['', '選ばない'], '予選', '準決勝', '決勝', 'タイムレース決勝', '記録会']],
             ['rank', '順位（任意）', 'num', '2'],
           ]
         : []),
+      ...(isJumpEvent(b.dist)
+        ? [['series', '試技（任意）', 'text', eventInfo(b.dist).vert ? '1.80 ○ / 1.85 ×○ / 1.90 ×××' : '× / 6.82(+1.1) / 7.04(+1.8)']]
+        : []),
+      ...(eventInfo(b.dist).hs
+        ? [['steps', '歩数・リズム（任意）', 'text', b.dist === '400H' ? '1〜6台目15歩、7台目から16歩' : '1台目まで8歩、後半で詰まる']]
+        : []),
       ['memo', 'メモ', 'area', 'スタート、体調など'],
       ['', 'もっとくわしく（任意）', 'fold'],
-      ['how', '計測', 'sel', ['手動', '電動']],
-      ['s3', '30m通過（任意）', 'num', '4.20'],
-      ['s6', '60m通過（任意）', 'num', '7.20'],
+      ...(isJumpEvent(b.dist) ? [] : [['how', '計測', 'sel', ['手動', '電動']]]),
+      ...splitKeys(b.dist, b.sp).map((k, i) => ['s' + i, `${splitLabel(k)}${k.endsWith('H') ? 'の着地' : '通過'}（任意）`, 'num', SPLIT_EXAMPLES[k] || '']),
       [
         'gear',
         'スパイク',
@@ -165,20 +170,19 @@ const EDITORS = {
     ],
     d: () => ({ dist: currentEvent, date: todayISO(), how: '手動' }),
     name: b => KIND_NAMES[recordKind(b)] + 'の記録',
-    n: v => {
-      const t = parseNumber(v.time),
+    n: (v, b) => {
+      const t = parseNumber(plainValue(v.dist, v.time)),
         w = parseNumber(v.wind),
-        p = [
-          [30, parseNumber(v.s3)],
-          [60, parseNumber(v.s6)],
-        ].filter(x => x[1] > 0);
+        p = splitKeys(v.dist, b.sp)
+          .map((k, i) => [k, parseNumber(v['s' + i])])
+          .filter(x => x[1] > 0);
       if (v.meet === '') return '大会名を入れてください';
-      if (!(t > 0 && t < 1e5) || (isRunEvent(v.dist) && t >= 6000)) return '数字で入れてください（例 11.50）';
+      if (!(t > 0 && t < 1e5)) return `数字で入れてください（例 ${eventHint(v.dist)}）`;
+      if (valueProblem(v.dist, t)) return valueProblem(v.dist, t);
       if (!v.date) return '日付を入れてください';
-      if (p.length && !isRunEvent(v.dist)) return '通過タイムは走る種目だけに入れられます';
-      if (p.some(([d, x], i) => d >= +v.dist || x >= t || (i && x <= p[i - 1][1])))
+      if (p.some(([d, x], i) => (isFlatEvent(v.dist) && +d >= +v.dist) || x >= t || (i && x <= p[i - 1][1])))
         return '通過タイムは、距離の順に、ゴールより小さい数字で入れてください';
-      const { s3, s6, ...o } = v;
+      const o = Object.fromEntries(Object.entries(v).filter(([k]) => !/^s\d$/.test(k)));
       return {
         ...o,
         time: Math.round(t * 100) / 100,
@@ -186,8 +190,21 @@ const EDITORS = {
         sp: Object.fromEntries(p),
       };
     },
-    v: r => ({ ...r, time: r.time?.toFixed?.(2) ?? '', s3: r.sp?.[30] ?? '', s6: r.sp?.[60] ?? '' }),
-    ok: (o, id) => {
+    v: r => ({
+      ...r,
+      time: r.time?.toFixed?.(2) ?? r.time ?? '',
+      ...Object.fromEntries(splitKeys(r.dist, r.sp).map((k, i) => ['s' + i, r.sp?.[k] ?? ''])),
+    }),
+    // 種目で入れる欄が変わるので、書きかけの中身を持ったまま開き直す
+    after: (b, id) => {
+      const keys = EDITORS.records.f(b).map(x => x[0]),
+        el = k => byId('d-f' + keys.indexOf(k));
+      el('dist').onchange = () => {
+        const now = Object.fromEntries(keys.filter(k => k && !/^s\d$/.test(k)).map(k => [k, el(k).value]));
+        openEditor('records', id, null, { ...b, ...now, sp: {} });
+      };
+    },
+    ok: (o, id, from) => {
       const b = bestRecord(
         listDocs('records').filter(
           r => r.dist === o.dist && r.id !== id && recordKind(r) === (o.meet ? 'race' : 'practice'),
@@ -196,7 +213,7 @@ const EDITORS = {
       setCurrentEvent(o.dist);
       activeTabs.rec = o.meet ? 'race' : 'me';
       // 大会当日の計算から残したら、次のレースのために欄を空にする
-      if (o.meet && o.time === parseNumber(raceCalc.t)) Object.assign(raceCalc, { t: '', w: '', n: '' });
+      if (from.fromCalc) clearRaceCalc();
       return b && isLegalWind(o) && isBetter(o, b)
         ? (o.meet ? '大会' : '練習') + 'ベスト更新。' + Math.abs(b.time - o.time).toFixed(2) + eventUnit(o.dist)
         : '保存しました';
@@ -207,10 +224,10 @@ const EDITORS = {
     f: () => [
       ['name', '大会名', 'text'],
       ['date', '日付', 'date'],
-      ['dist', '種目', 'list', ['100m', '60m', '200m', 'リレー']],
+      ['dist', '種目', 'list', [...eventList().filter(d => isRunEvent(d) || isJumpEvent(d)).map(eventName), 'リレー']],
       ['memo', 'メモ', 'area', '会場、集合時間など'],
     ],
-    d: () => ({ date: '', dist: '100m' }),
+    d: () => ({ date: '', dist: eventList().includes('100') ? '100m' : eventName(eventList()[0]) }),
     n: v => requireField(v, 'name', '大会名') || requireField(v, 'date', '日付') || v,
   },
   races: {
@@ -234,9 +251,9 @@ const EDITORS = {
   },
   cues: {
     t: '意識',
-    f: () => [
+    f: b => [
       ['text', '意識する言葉', 'text', '真下に踏む'],
-      ['phase', '局面', 'sel', PHASES],
+      ['phase', '局面', 'sel', phaseList(b.phase)],
       [
         'state',
         '状態',
@@ -273,32 +290,25 @@ const EDITORS = {
   },
   marks: {
     t: '足合わせ',
-    name: b => (b.kind === 'mark' ? 'マーク' : 'スタートブロック'),
-    f: b =>
-      b.kind === 'mark'
-        ? [
-            ['name', '名前', 'text', '4×100mR 2走'],
-            ['feet', 'マークまで', 'text', '22足長'],
-            ['who', '相手・起点', 'text', '1走は田中。ゾーンの入口から'],
-            ['memo', 'メモ', 'area', '向かい風なら1足短く、など'],
-          ]
-        : [
-            ['name', '名前', 'text', '100m'],
-            ['front', '前足（線から）', '', '2足長'],
-            ['back', '後ろ足（線から）', '', '3足長'],
-            ['angle', 'ペダルの角度', '', '前45° 後ろ55°'],
-            ['memo', 'メモ', 'area', '左足が前。手幅は肩幅、など'],
-          ],
+    name: b => (MARK_KINDS[b.kind] || MARK_KINDS.block).title,
+    f: b => {
+      const K = MARK_KINDS[b.kind] || MARK_KINDS.block;
+      return [
+        ['name', '名前', 'text', K.name],
+        ...K.f.map(([k, label, hint]) => [k, label, hint.length > 12 ? 'text' : '', hint]),
+        ['memo', 'メモ', 'area', K.memo],
+      ];
+    },
     d: () => ({ kind: 'block' }),
-    n: v => requireField(v, 'name', '名前') || (v.front || v.back || v.feet || v.angle || v.memo ? v : '位置かメモを入れてください'),
+    n: v => requireField(v, 'name', '名前') || (Object.entries(v).some(([k, x]) => k !== 'name' && x) ? v : '位置かメモを入れてください'),
   },
   drills: {
     t: 'メニュー',
-    f: () => [
+    f: b => [
       ['name', '名前', 'text'],
       ['detail', '本数・距離・レスト', 'text', '60m×3本　レスト5分'],
       ['kind', '分類（自由に作れます）', 'list', menuKinds()],
-      ['phase', '局面', 'sel', ['', ...PHASES.slice(1)].map(p => [p, p || 'なし'])],
+      ['phase', '局面', 'sel', ['', ...phaseList(b.phase).slice(1)].map(p => [p, p || 'なし'])],
       ['aim', 'ねらい', 'area'],
       ['point', '意識するポイント', 'area'],
       ['miss', 'よくある間違い', 'area'],
@@ -346,25 +356,28 @@ const EDITORS = {
     n: v => requireField(v, 'date', '日付') || v,
   },
 };
-function openEditor(c, id, pre) {
+/* draft は、書きかけの中身。元の記録より優先する */
+function openEditor(c, id, pre, draft) {
   const E = EDITORS[c],
     old = id ? (E.g ? E.g(id) : store[c][id]) : null,
-    b = { ...E.d?.(), ...pre, ...old };
+    b = { ...E.d?.(), ...pre, ...old, ...draft };
   delete b.id;
   openForm(
     (E.name?.(b) || E.t) + (id ? 'を編集' : 'を追加'),
     E.f(b),
     E.v ? E.v(b) : b,
     async v => {
-      const o = E.n(v);
+      const o = E.n(v, b);
       if (typeof o === 'string') return o;
-      const m = E.ok?.(o, id) || '保存しました',
-        k = await saveDoc(c, id || newId(), { ...b, ...o, at: b.at || Date.now() });
+      const m = E.ok?.(o, id, b) || '保存しました',
+        { fromCalc, ...doc } = { ...b, ...o, at: b.at || Date.now() },
+        k = await saveDoc(c, id || newId(), doc);
       if (k) showToast(m);
       return k;
     },
     id && (() => (E.rm ? E.rm(id) : deleteDoc(c, id))),
   );
+  E.after?.(b, id);
 }
 /* 練習・セットの中の1項目 */
 /* 全画面の練習の中で足したものは、その練習（チーム練習など）の続きにする */
@@ -410,7 +423,7 @@ function openItemEditor(w, i) {
         'q',
         '練習量の種類',
         'sel',
-        [['', '自動' + (o.name ? `（${volumeZone({ ...o, q: '' })}）` : '')], ...VOLUME_ZONES],
+        [['', '自動' + (o.name ? `（${volumeZone({ ...o, q: '' })}）` : '')], ...volumeZones()],
       ],
     ],
     {
@@ -692,7 +705,7 @@ Object.assign(ACTIONS, {
           )
           .join(
             '',
-          )}</div><button class="up12" type="button" id="dqo">＋ 立ち幅跳びや体重など</button><p class="s" style="margin:12px 0 0">削除しても、その距離で残した記録は消えません。もう一度追加すると、また見られます。</p>`,
+          )}</div>${addEventHtml()}<button class="up12" type="button" id="dqo">＋ 立ち幅跳びや体重など</button><p class="s" style="margin:12px 0 0">削除しても、その距離で残した記録は消えません。もう一度追加すると、また見られます。</p>`,
     );
     byId('dq').onsubmit = e => {
       e.preventDefault();
@@ -701,9 +714,9 @@ Object.assign(ACTIONS, {
         L = eventList();
       if (!(x > 0 && x <= 1e4)) return (byId('dlge').textContent = '距離を数字で入れてください（例 80）');
       if (L.includes(k)) return (byId('dlge').textContent = k + 'mはもうあります');
-      const i = L.findIndex(d => isRunEvent(d) && +d > x),
+      const i = L.findIndex(d => isFlatEvent(d) && +d > x),
         q = [...L],
-        r = L.filter(isRunEvent).length;
+        r = L.filter(isFlatEvent).length;
       q.splice(i < 0 ? r : i, 0, k);
       saveSettings({ dists: q });
       ACTIONS.dists();
@@ -800,15 +813,29 @@ Object.assign(ACTIONS, {
     };
   },
 });
+/* まだ選んでいないハードルと跳躍を、押すだけで足せるように並べる */
+const addEventHtml = () => {
+  const left = g => Object.keys(PRESET_EVENTS).filter(d => PRESET_EVENTS[d].g === g && !eventList().includes(d));
+  return [['hurdle', 'ハードルを足す'], ['jump', '跳躍を足す']]
+    .filter(([g]) => left(g).length)
+    .map(([g, t]) => `<h3 class="up18">${t}</h3><div class="seg">${left(g).map(d => `<button type="button" data-addevent="${d}">＋ ${eventName(d)}</button>`).join('')}</div>`)
+    .join('');
+};
+onClick('addevent', async d => {
+  setCurrentEvent(d);
+  await saveSettings({ dists: [...eventList(), d] });
+  ACTIONS.dists();
+});
 function openEventEditor(d, run_) {
-  const isR = d ? isRunEvent(d) : !!run_,
+  const isR = d ? isFlatEvent(d) : !!run_,
+    fixed = PRESET_EVENTS[d], // ハードルと跳躍は、順番だけ変えられる
     L = eventList(),
     n = L.length + (d ? 0 : 1),
     e = d && !isR ? customEvents()[d] || {} : {};
   openForm(
     d ? eventName(d) + 'を編集' : isR ? '走る距離を追加' : '計測を追加',
     [
-      ...(isR
+      ...(fixed ? [] : isR
         ? [['m', '距離（m）', 'num', '150']]
         : [
             ['n', '名前', 'text', '立ち幅跳び'],
@@ -829,7 +856,8 @@ function openEventEditor(d, run_) {
     v => {
       let k = d;
       const evs = { ...customEvents() };
-      if (isR) {
+      if (fixed) k = d;
+      else if (isR) {
         const x = parseNumber(v.m);
         if (!(x > 0 && x <= 1e4)) return '距離は数字で入れてください';
         k = String(x);
@@ -1053,7 +1081,8 @@ const isNewcomer = () => !['records', 'sessions', 'measures'].some(c => Object.k
 const tipHtml = k => {
   if (!booted || helpMode() === 'off' || store.settings.main?.tips?.includes(k)) return '';
   if (k === 'start' && !isNewcomer()) return '';
-  const { title, steps } = TIPS[k];
+  const { title, more } = TIPS[k],
+    steps = [...TIPS[k].steps, ...Object.keys(more || {}).filter(hasGroup).map(g => more[g])];
   return `<div class="tip w"><b>${title}</b><ol>${steps.map(x => (Array.isArray(x) ? `<li><button class="txt" ${x[1]}>${x[0]}</button><span>${x[2]}</span></li>` : `<li>${x}</li>`)).join('')}</ol><button data-tipdone="${k}">わかった</button></div>`;
 };
 onClick('tipdone', k => saveSettings({ tips: [...(store.settings.main?.tips || []), k] }));
@@ -1103,4 +1132,4 @@ onClick('itemremove', v => {
   );
 });
 
-fileReady('dialogs.js', '1.7');
+fileReady('dialogs.js', '1.12');

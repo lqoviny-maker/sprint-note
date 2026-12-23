@@ -55,7 +55,7 @@ function drawHome() {
       .filter(c => c.state !== 'done')
       .sort((a, b) => b.at - a.at),
     so = soreTexts(s),
-    own = s.items.map((x, i) => [x, i]).filter(([x]) => x.src !== 'club');
+    today = s.items.map((x, i) => [x, i]);
   byId('h-date').textContent = `${d.getMonth() + 1}月${d.getDate()}日 ${WEEKDAYS[d.getDay()]}曜日`;
   const H = {
     cond: () =>
@@ -83,7 +83,7 @@ function drawHome() {
     body: () =>
       `<button class="card w" data-open="menu/body"><span class="s">体の張り</span><b style="display:block;font-size:18px;margin-top:6px">${so.join('、') || '記録なし'}</b></button>`,
     menu: () =>
-      `<div class="card w"><div class="row sp"><b><span class="tag own">自主練</span> 今日のメニュー</b><button class="txt" data-open="menu/log">${own.length ? own.filter(([x]) => x.done).length + ' / ' + own.length + '　開く' : '開く'}</button></div>${own.length ? '<button data-run="own" style="width:100%;margin-block:8px">練習を始める</button>' : ''}${own.map(([x, i]) => `<label class="chk" style="padding:8px 0"><input type="checkbox" data-menucheck="${i}" ${x.done ? 'checked' : ''}><span class="${x.done ? 'done' : ''} m0"><b>${escapeHtml(x.name)}</b><br>${escapeHtml(x.times?.length ? itemTimesText(x) : x.detail)}</span></label>`).join('') || `<p class="s">まだ決まっていません。</p>${suggestedSetButtons(t)} <button class="up10" data-act="pick">＋ メニュー</button>`}</div>`,
+      `<div class="card w"><div class="row sp"><b>今日のメニュー</b><button class="txt" data-open="menu/log">${today.length ? today.filter(([x]) => x.done).length + ' / ' + today.length + '　' : ''}開く</button></div>${kindButtons(t)}${today.length ? '<button data-run="s" style="width:100%;margin-block:8px">練習を始める</button>' : ''}${today.map(([x, i]) => `<label class="chk" style="padding:8px 0"><input type="checkbox" data-menucheck="${i}" ${x.done ? 'checked' : ''}><span class="${x.done ? 'done' : ''} m0">${dayKind(t) === 'both' ? kindTag(x) + ' ' : ''}<b>${escapeHtml(x.name)}</b><br>${escapeHtml(x.times?.length ? itemTimesText(x) : x.detail)}</span></label>`).join('') || `<p class="s up8">まだ決まっていません。</p>${suggestedSetButtons(t)} <button data-act="pick">＋ メニュー</button>`}</div>`,
     cue: () =>
       `<button class="card soft w" data-open="menu/cue"><span class="s">いまの意識</span><b style="display:block;font-size:20px">${
         q.length
@@ -102,10 +102,13 @@ function drawHome() {
       );
     setHtml(
       byId('cards'),
-      L.map((c, i) => (H[c.k]() || '') + (i === p ? '<div class="w" data-alertbox></div>' : '')).join('') +
+      tipHtml('start') +
+        (isRaceDay() ? raceCalcHtml() : '') +
+        L.map((c, i) => (H[c.k]() || '') + (i === p ? '<div class="w" data-alertbox></div>' : '')).join('') +
         (p < 0 ? '<div class="w" data-alertbox></div>' : ''),
     );
   }
+  drawRaceCalc();
   drawBackupReminder();
   setHtml(
     byId('upd'),
@@ -115,6 +118,7 @@ function drawHome() {
   );
   drawDiary();
 }
+/* 記録が何年分あっても重くならないように、先に日付だけを集め、画面に出す日の中身だけを作る */
 function drawDiary() {
   const D = {},
     add = (d, k, x) => {
@@ -136,21 +140,24 @@ function drawDiary() {
     add(
       d,
       'menu',
-      `<button class="ev" data-day="${escapeHtml(d)}">${own.length ? '<span class="tag own">自主練</span><br>' : ''}${own.map(m => `<b>${escapeHtml(m.name)}</b>　<span class="s">${escapeHtml(m.detail)}</span>${m.times?.length ? `<span class="n">${itemTimesText(m)}</span>` : '<br>'}`).join('')}${s.tags.map(t => `<span class="tag">${escapeHtml(t)}</span> `).join('')}${s.memo ? `<span class="block">${escapeHtml(s.memo)}</span>` : ''}${c.length ? `<span class="s">${escapeHtml(c.join('　'))}</span>` : ''}</button>`,
+      () =>
+        `<button class="ev" data-day="${escapeHtml(d)}">${own.map((m, i) => `${!i || isTeamItem(m) !== isTeamItem(own[i - 1]) ? kindTag(m) + '<br>' : ''}<b>${escapeHtml(m.name)}</b>　<span class="s">${escapeHtml(m.detail)}</span>${m.times?.length ? `<span class="n">${itemTimesText(m)}</span>` : '<br>'}`).join('')}${s.tags.map(t => `<span class="tag">${escapeHtml(t)}</span> `).join('')}${s.memo ? `<span class="block">${escapeHtml(s.memo)}</span>` : ''}${c.length ? `<span class="s">${escapeHtml(c.join('　'))}</span>` : ''}</button>`,
     );
   }
   jogList().forEach(r =>
     add(
       r.date,
       'menu',
-      `<button class="ev" data-jogedit="${r.id}"><span class="tag run">ランニング</span>${jogSummaryHtml(r)}</button>`,
+      () =>
+        `<button class="ev" data-jogedit="${r.id}"><span class="tag run">ランニング</span>${jogSummaryHtml(r)}</button>`,
     ),
   );
   for (const d of liftDays())
     add(
       d,
       'menu',
-      `<button class="ev" data-liftopen="${d}"><span class="tag lift">筋トレ</span>　<span class="s">${liftHeadText(d)}</span>${liftSummaryHtml(d)}${liftOf(d).memo ? `<span class="prewrap block">${escapeHtml(liftOf(d).memo)}</span>` : ''}</button>`,
+      () =>
+        `<button class="ev" data-liftopen="${d}"><span class="tag lift">筋トレ</span>　<span class="s">${liftHeadText(d)}</span>${liftSummaryHtml(d)}${liftOf(d).memo ? `<span class="prewrap block">${escapeHtml(liftOf(d).memo)}</span>` : ''}</button>`,
     );
   for (const d in store.club) {
     const c = clubOf(d);
@@ -158,7 +165,8 @@ function drawDiary() {
     add(
       d,
       'menu',
-      `<button class="ev" data-clubopen="${escapeHtml(d)}"><span class="tag club">チーム練習</span>${c.hard ? `　<span class="s">キツさ ${c.hard}</span>` : ''}${clubText(c)}${sessionOf(
+      () =>
+        `<button class="ev" data-clubopen="${escapeHtml(d)}"><span class="tag club">チーム練習</span>${c.hard ? `　<span class="s">キツさ ${c.hard}</span>` : ''}${clubText(c)}${sessionOf(
         d,
       )
         .items.filter(m => m.src === 'club' && m.times?.length)
@@ -168,7 +176,7 @@ function drawDiary() {
         .join('')}</button>`,
     );
   }
-  const B = {};
+  const B = {}; // 種目ごとのベスト
   listDocs('records').forEach(r => {
     const k = r.dist + recordKind(r),
       b = B[k];
@@ -179,28 +187,32 @@ function drawDiary() {
     add(
       r.date,
       'rec',
-      `<button class="ev ${p ? 'pb' : ''}" data-edit="records/${r.id}"><span class="tag">${KIND_NAMES[recordKind(r)]}</span> <span class="s">${escapeHtml(eventName(r.dist))}${p ? `　${KIND_NAMES[recordKind(r)]}ベスト` : ''}${isLegalWind(r) ? '' : '　追い風参考'}${r.meet ? '　' + escapeHtml([r.meet, raceText(r)].filter(Boolean).join('　')) : ''}</span><span class="n">${r.time.toFixed(2)}${isRunEvent(r.dist) ? '' : escapeHtml(eventUnit(r.dist))}</span>${escapeHtml(r.memo)}</button>`,
+      () =>
+        `<button class="ev ${p ? 'pb' : ''}" data-edit="records/${r.id}"><span class="tag">${KIND_NAMES[recordKind(r)]}</span> <span class="s">${escapeHtml(eventName(r.dist))}${p ? `　${KIND_NAMES[recordKind(r)]}ベスト` : ''}${isLegalWind(r) ? '' : '　追い風参考'}${r.meet ? '　' + escapeHtml([r.meet, raceText(r)].filter(Boolean).join('　')) : ''}</span><span class="n">${r.time.toFixed(2)}${isRunEvent(r.dist) ? '' : escapeHtml(eventUnit(r.dist))}</span>${escapeHtml(r.memo)}</button>`,
     );
   });
   listDocs('measures').forEach(m =>
     add(
       m.date,
       'video',
-      `<button class="ev" data-edit="measures/${m.id}"><b>動画の計測</b><span class="n">${[m.ct && '接地 ' + m.ct.toFixed(3), m.pitch && 'ピッチ ' + m.pitch.toFixed(2), m.stride && m.stride.toFixed(2) + 'm'].filter(Boolean).join('　')}</span>${escapeHtml(m.memo)}</button>`,
+      () =>
+        `<button class="ev" data-edit="measures/${m.id}"><b>動画の計測</b><span class="n">${[m.ct && '接地 ' + m.ct.toFixed(3), m.pitch && 'ピッチ ' + m.pitch.toFixed(2), m.stride && m.stride.toFixed(2) + 'm'].filter(Boolean).join('　')}</span>${escapeHtml(m.memo)}</button>`,
     ),
   );
   listDocs('stills').forEach(x =>
     add(
       x.date,
       'video',
-      `<button class="ev" data-still="${x.id}"><b>${escapeHtml(x.phase || '走りの場面')}</b>${x.memo ? `<br>${escapeHtml(x.memo)}` : ''}<img src="${safeImageUrl(x.img)}" alt=""></button>`,
+      () =>
+        `<button class="ev" data-still="${x.id}"><b>${escapeHtml(x.phase || '走りの場面')}</b>${x.memo ? `<br>${escapeHtml(x.memo)}` : ''}<img src="${safeImageUrl(x.img)}" alt=""></button>`,
     ),
   );
   listDocs('notes').forEach(n =>
     add(
       n.date,
       'note',
-      `<button class="ev" data-edit="notes/${n.id}">${n.title ? `<b>${escapeHtml(n.title)}</b><br>` : ''}<span class="prewrap">${escapeHtml(n.text)}</span></button>`,
+      () =>
+        `<button class="ev" data-edit="notes/${n.id}">${n.title ? `<b>${escapeHtml(n.title)}</b><br>` : ''}<span class="prewrap">${escapeHtml(n.text)}</span></button>`,
     ),
   );
   listDocs('meets')
@@ -209,6 +221,7 @@ function drawDiary() {
       add(
         m.date,
         'rec',
+        () =>
         `<button class="ev" data-edit="meets/${m.id}"><b>${escapeHtml(m.name)}</b>　<span class="s">${escapeHtml(m.dist)}</span></button>`,
       ),
     );
@@ -236,7 +249,7 @@ function drawDiary() {
         ym = y;
         return (
           o +
-          `<div class="day"><div class="dt"><b>${x.getDate()}</b><span class="s">${WEEKDAYS[x.getDay()]}</span></div><div class="evs">${D[d].join('')}</div></div>`
+          `<div class="day"><div class="dt"><b>${x.getDate()}</b><span class="s">${WEEKDAYS[x.getDay()]}</span></div><div class="evs">${D[d].map(draw => draw()).join('')}</div></div>`
         );
       })
       .join('') + (K.length > diaryLimit ? '<button data-act="more">前の日記を見る</button>' : '') ||
@@ -371,6 +384,15 @@ window.offerReload = () => {
   toastTimer = setTimeout(() => (byId('toast').hidden = true), 12000);
 };
 ACTIONS.reload = () => location.reload();
+/* 設定の「更新を確かめる」。結果は sw.js から返ってくる */
+ACTIONS.checkupdate = async () => {
+  const worker = (await navigator.serviceWorker?.getRegistration())?.active;
+  if (!worker) return showToast('この開き方では確かめられません');
+  showToast('確かめています');
+  worker.postMessage('check');
+};
+window.onUpdateChecked = result =>
+  showToast(result === 'latest' ? '最新の版です' : '確かめられませんでした。電波のある所で試してください');
 ACTIONS.files = () =>
   openCopyDialog(
     'ファイルの版',
@@ -398,4 +420,4 @@ started = true;
 startTasks.forEach(fn => fn());
 showView('home');
 startApp();
-fileReady('app.js', '1.4');
+fileReady('app.js', '1.6');

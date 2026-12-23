@@ -175,6 +175,7 @@ const SCHEMA = {
       care: [asTextList],
       off: [asTextList],
       feat: [asObject],
+      tips: [asTextList],
       clubGroups: [asTextList],
       liftNames: [asTextList],
       reasons: [asTextList],
@@ -230,4 +231,4 @@ function migrateData(data, version) {
   return data;
 }
 
-fileReady('schema.js', '1.4');
+fileReady('schema.js', '1.6');

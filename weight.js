@@ -519,4 +519,4 @@ onClick('liftrename', old =>
   }),
 );
 
-fileReady('weight.js', '1.4');
+fileReady('weight.js', '1.6');

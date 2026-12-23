@@ -366,4 +366,4 @@ const onStart = fn => startTasks.push(fn);
 const ACTIONS = {};
 onClick('act', (name, b) => ACTIONS[name](b));
 
-fileReady('base.js', '1.4');
+fileReady('base.js', '1.6');

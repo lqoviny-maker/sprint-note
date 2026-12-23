@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon.png?v=1">
 <link rel="icon" href="icon.png?v=1">
 <link id="font" rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@700&display=swap">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=7">
 <script>
 /* iPhoneのホーム画面から開いたとき：時計や電池と重ならないように、上に帯を取る */
 document.documentElement.classList.add('site');
@@ -43,7 +43,7 @@ addEventListener('load', () => {
 </div></div></section>
 
 <section id="v-rec" hidden><div class="band"><div class="in">
- <div class="hb row"><h1>記録</h1><button class="qm" data-act="help" aria-label="使い方"><span>？</span></button></div><div class="tabs" id="sub-rec"></div><div data-help="rec"></div><div data-help="seg"></div>
+ <div class="hb row"><h1>記録</h1><button class="qm" data-act="help" aria-label="使い方"><span>？</span></button></div><div class="tabs" id="sub-rec"></div><div data-tip="rec"></div><div data-help="rec"></div><div data-help="seg"></div>
  <div class="seg scroll" id="dist"></div>
  <div class="seg scroll up8" id="recmenu"></div>
  <div id="p-rec-me"><form class="qk up12" id="rqf"><input id="rqt" inputmode="decimal" aria-label="練習のタイムや数値" autocomplete="off"><button class="go">記録</button></form>
@@ -62,7 +62,7 @@ addEventListener('load', () => {
 
 <section id="v-calc" hidden><div class="band"><div class="in">
  <div class="hb row"><h1>計算</h1><button class="back txt" data-go="more" aria-label="もどる">‹</button><button class="qm" data-act="help" aria-label="使い方"><span>？</span></button></div>
-  <h2>ストライドとピッチ</h2><div data-help="st"></div><form class="g" id="f-st"><label>距離<select id="x-d"><option>100</option><option>60</option><option>200</option><option>400</option></select></label><label>タイム（秒）<input id="x-t" inputmode="decimal" placeholder="11.50" autocomplete="off"></label><label>歩数<input id="x-n" inputmode="decimal" placeholder="50.5" autocomplete="off"></label></form><div id="x-o"></div>
+  <div data-tip="calc"></div><h2>ストライドとピッチ</h2><div data-help="st"></div><form class="g" id="f-st"><label>距離<select id="x-d"><option>100</option><option>60</option><option>200</option><option>400</option></select></label><label>タイム（秒）<input id="x-t" inputmode="decimal" placeholder="11.50" autocomplete="off"></label><label>歩数<input id="x-n" inputmode="decimal" placeholder="50.5" autocomplete="off"></label></form><div id="x-o"></div>
   <h2>風の補正（100m）</h2><div data-help="wind"></div><form class="g" id="f-w"><label>タイム（秒）<input id="z-t" inputmode="decimal" placeholder="10.80" autocomplete="off"></label><label>風（m/s）<input id="z-w" placeholder="+2.5" autocomplete="off"></label></form><div id="z-o"></div>
   <p class="s">計算式：<a href="https://arxiv.org/abs/physics/0006057">Mureikaの100m風・標高補正式</a>（標高0mとして計算）。目安の値で、公認記録にはなりません。</p>
 </div></div></section>
@@ -95,8 +95,8 @@ addEventListener('load', () => {
 
 <section id="v-set" hidden><div class="band"><div class="in">
  <div class="hb row"><h1>設定</h1><button class="back txt" data-act="back" aria-label="もどる">‹</button><button class="qm" data-act="help" aria-label="使い方"><span>？</span></button></div>
-<h2>今日の画面</h2><button data-act="cards">出すものと順番を変える</button><h2>屋外表示</h2><p class="s">日ざしの下でも読めるように、白地に黒の太い枠だけにします。</p><div class="seg" id="sunset"></div><h2>使う機能</h2><p class="s">使うものだけ選びます。外しても、記録した中身は残ります。</p><div id="feat"></div><h2>デザイン</h2><div data-help="look"></div><div id="skins"></div><h2>使い方の「？」ボタン</h2><div class="seg" id="hset"></div>
- <h2>データ</h2><div data-help="data"></div><p id="dsize"></p><div class="row"><button data-act="exp">書き出す</button><button data-act="imp">読み込む</button><button class="txt" data-act="errs">不具合の記録</button><button class="txt" data-act="files">ファイルの版</button></div>
+<h2>今日の画面</h2><button data-act="cards">出すものと順番を変える</button><h2>屋外表示</h2><p class="s">日ざしの下でも読めるように、白地に黒の太い枠だけにします。</p><div class="seg" id="sunset"></div><h2>使う機能</h2><p class="s">使うものだけ選びます。外しても、記録した中身は残ります。</p><div id="feat"></div><h2>デザイン</h2><div data-help="look"></div><div id="skins"></div><h2>使い方の「？」ボタン</h2><div class="seg" id="hset"></div><button class="up8" data-act="tipsagain">最初の使い方をもう一度見る</button>
+ <h2>データ</h2><div data-help="data"></div><p id="dsize"></p><div class="row"><button data-act="exp">書き出す</button><button data-act="imp">読み込む</button><button data-act="checkupdate">更新を確かめる</button><button class="txt" data-act="errs">不具合の記録</button><button class="txt" data-act="files">ファイルの版</button></div>
 </div></div></section>
 
 <section id="v-video" hidden><div class="band"><div class="in">
@@ -135,7 +135,7 @@ addEventListener('load', () => {
 <section id="v-menu" hidden><div class="band"><div class="in">
  <div class="hb row"><h1>練習</h1><button class="txt" data-go="clock">タイマー</button><button class="qm" data-act="help" aria-label="使い方"><span>？</span></button></div><div class="tabs" id="sub-menu"></div>
  <div class="row gap12" id="daybar"><button id="d-prev" aria-label="前の日">←</button><input id="d-day" type="date" aria-label="練習日" style="width:auto;flex:1"><button id="d-next" aria-label="次の日">→</button></div>
- <div id="p-menu-log"><div data-alertbox></div><div data-help="log"></div><div id="sess"></div>
+ <div id="p-menu-log"><div data-tip="log"></div><div data-alertbox></div><div data-help="log"></div><div id="daykind"></div><div id="sess"></div>
  <div class="row up12"><button class="go" data-act="pick">＋ メニュー</button><button data-run="s" id="logrun">練習を始める</button></div>
  <div id="dayrecs"></div>
  <div class="row nw up8"><button class="txt" data-act="copy">別の日からコピー</button><button class="txt" data-act="saveset">セットに保存</button></div>
@@ -196,28 +196,29 @@ addEventListener('load', () => {
 <nav id="nav" aria-label="画面"></nav><button id="fab" aria-label="追加する" data-act="add">＋</button><div id="rn" role="dialog" aria-modal="true" aria-label="練習" hidden></div><dialog id="dlg" aria-labelledby="dlgt"></dialog><div id="tb" hidden><div class="in"><div class="tb1"><span id="tbl">レスト</span><b id="tbt"></b></div><div class="tb2"><button id="tbs">ストップ</button><button id="tbr">リセット</button><button id="tbp">+30秒</button><button id="tbx">中止</button></div></div></div><div id="toast" role="status" hidden></div>
 
 <!-- 役割ごとのファイル。上から順に読む -->
-<script defer src="base.js?v=5" data-part="base.js"></script>
-<script defer src="schema.js?v=5" data-part="schema.js"></script>
-<script defer src="texts.js?v=5" data-part="texts.js"></script>
-<script defer src="dialogs.js?v=5" data-part="dialogs.js"></script>
-<script defer src="records.js?v=5" data-part="records.js"></script>
-<script defer src="training.js?v=5" data-part="training.js"></script>
-<script defer src="condition.js?v=5" data-part="condition.js"></script>
-<script defer src="timer.js?v=5" data-part="timer.js"></script>
-<script defer src="video.js?v=5" data-part="video.js"></script>
-<script defer src="meet.js?v=5" data-part="meet.js"></script>
-<script defer src="club.js?v=5" data-part="club.js"></script>
-<script defer src="menulist.js?v=5" data-part="menulist.js"></script>
-<script defer src="weight.js?v=5" data-part="weight.js"></script>
-<script defer src="jog.js?v=5" data-part="jog.js"></script>
-<script defer src="look.js?v=5" data-part="look.js"></script>
-<script defer src="sheet.js?v=5" data-part="sheet.js"></script>
-<script defer src="app.js?v=5" data-part="app.js"></script>
+<script defer src="base.js?v=7" data-part="base.js"></script>
+<script defer src="schema.js?v=7" data-part="schema.js"></script>
+<script defer src="texts.js?v=7" data-part="texts.js"></script>
+<script defer src="dialogs.js?v=7" data-part="dialogs.js"></script>
+<script defer src="records.js?v=7" data-part="records.js"></script>
+<script defer src="training.js?v=7" data-part="training.js"></script>
+<script defer src="condition.js?v=7" data-part="condition.js"></script>
+<script defer src="timer.js?v=7" data-part="timer.js"></script>
+<script defer src="video.js?v=7" data-part="video.js"></script>
+<script defer src="meet.js?v=7" data-part="meet.js"></script>
+<script defer src="club.js?v=7" data-part="club.js"></script>
+<script defer src="menulist.js?v=7" data-part="menulist.js"></script>
+<script defer src="weight.js?v=7" data-part="weight.js"></script>
+<script defer src="jog.js?v=7" data-part="jog.js"></script>
+<script defer src="look.js?v=7" data-part="look.js"></script>
+<script defer src="sheet.js?v=7" data-part="sheet.js"></script>
+<script defer src="app.js?v=7" data-part="app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.error(e)));
   navigator.serviceWorker.addEventListener('message', e => {
     if (e.data === 'updated') window.offerReload?.();
+    else window.onUpdateChecked?.(e.data);
   });
 }
 </script>

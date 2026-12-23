@@ -230,7 +230,9 @@ function sheetBlocks() {
 }
 const sheetTitle = () =>
   SHEET_KINDS.find(x => x[0] === sheetKind)[1] + '　' + SHEET_PERIODS.find(x => x[0] === sheetPeriod)[1];
-const showsLabel = (v, i) => v.length < 9 || i === 0 || i === v.length - 1 || v[i].p;
+/* 点が多いときは、自己ベストと両端だけに数字を付ける。両端がベストの隣なら、ベストを優先する */
+const showsLabel = (v, i) =>
+  v.length < 9 || v[i].p || ((i === 0 || i === v.length - 1) && !v[i - 1]?.p && !v[i + 1]?.p);
 function sheetLineChart(v) {
   const W = 340,
     x = i => (v.length < 2 ? W / 2 : 22 + (i / (v.length - 1)) * (W - 44)),
@@ -561,4 +563,4 @@ onClick('sheetperiod', p => {
   drawView();
 });
 
-fileReady('sheet.js', '1.4');
+fileReady('sheet.js', '1.6');

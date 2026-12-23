@@ -248,4 +248,4 @@ onChange('feature', (k, el) => {
   saveSettings({ feat: { ...store.settings.main?.feat, [k]: el.checked } });
 });
 
-fileReady('look.js', '1.4');
+fileReady('look.js', '1.6');

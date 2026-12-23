@@ -1,6 +1,7 @@
 // sw.js  オフラインで開くための係
 // ・保存した分をすぐ出し、電波があれば裏で新しいファイルを確認する
 // ・1つでも読めないファイルがあるときは入れ替えない（古い版と新しい版が混ざらない）
+// ・確認は1時間に1回まで（会場などで開くたびに通信しないように）。設定の「更新を確かめる」ならすぐ確認する
 // ・ファイルを足したときだけ、下の FILES に名前を足す。中身の更新では、ここは変えなくてよい
 const APP = 'spnote-open-app-v1';
 const FONTS = 'spnote-open-fonts-v1';
@@ -72,18 +73,32 @@ function sameBytes(a, b) {
 }
 
 // 全部そろって読めたときだけ、まとめて入れ替える
-async function update() {
-  const list = await fetchAll('no-cache');
+const CHECKED = 'last-check';
+const INTERVAL = 36e5;
+async function update(now) {
   const cache = await caches.open(APP);
+  const last = Number(await (await cache.match(CHECKED))?.text()) || 0;
+  if (!now && Date.now() - last < INTERVAL) return;
+  const list = await fetchAll('no-cache');
+  await cache.put(CHECKED, new Response(String(Date.now())));
   let changed = false;
   for (const [name, res] of list) {
     const old = await cache.match(name);
     if (!old || !sameBytes(await old.arrayBuffer(), await res.clone().arrayBuffer())) changed = true;
   }
-  if (!changed) return;
+  if (!changed) return false;
   await Promise.all(list.map(([name, res]) => cache.put(name, res)));
   for (const page of await self.clients.matchAll({ type: 'window' })) page.postMessage('updated');
+  return true;
 }
+self.addEventListener('message', e => {
+  if (e.data !== 'check') return;
+  e.waitUntil(
+    update(true)
+      .then(changed => changed || e.source.postMessage('latest'))
+      .catch(() => e.source.postMessage('offline')),
+  );
+});
 
 // ブラウザが中身を覚えたままにしないようにする（更新の直後に、古いファイルと新しいファイルが混ざるのを防ぐ）
 function fresh(res) {

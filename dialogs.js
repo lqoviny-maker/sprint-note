@@ -349,7 +349,7 @@ const itemSource = () => (workout?.src && workout.src !== 'own' ? workout.src : 
 function openItemEditor(w, i) {
   const isS = w === 's',
     src = isS ? sessionOf(currentDay).items : store.sets[w].items,
-    o = i == null ? { name: '', detail: '', ...(isS && itemSource() && { src: itemSource() }) } : src[i],
+    o = i == null ? { name: '', detail: '', ...(isS && (itemSource() ? { src: itemSource() } : dayKind(currentDay) === 'team' && { team: true })) } : src[i],
     n = src.length + (i == null ? 1 : 0),
     now = effectiveSets(o),
     d = currentDay,
@@ -546,7 +546,7 @@ function openMenuPicker(w) {
   const d = currentDay,
     add = l =>
       (w === 's'
-        ? updateSession(d, { items: [...sessionOf(d).items, ...freshItems(l, itemSource())] })
+        ? updateSession(d, { items: [...sessionOf(d).items, ...sameKind(d, freshItems(l, itemSource()))] })
         : saveDoc('sets', w, { ...store.sets[w], items: [...store.sets[w].items, ...freshItems(l)] })
       ).then(k => k && showToast('追加しました')),
     L = menuLibrary();
@@ -634,7 +634,7 @@ Object.assign(ACTIONS, {
               .join('、'),
             f: () =>
               updateSession(currentDay, {
-                items: [...sessionOf(currentDay).items, ...freshItems(sessionOf(d).items)],
+                items: [...sessionOf(currentDay).items, ...sameKind(currentDay, freshItems(sessionOf(d).items))],
               }),
           }))
         : [{ h: 'コピーできる日がまだありません' }],
@@ -1014,6 +1014,20 @@ ACTIONS.imp = () => {
   };
 };
 const helpMode = () => (store.settings.main?.help === 'off' ? 'off' : 'on');
+/* 初めての画面で1回だけ出す、短い使い方。「わかった」で消え、あとは「？」で見られる。
+ * start は、まだ何も記録していない人だけに出す */
+const isNewcomer = () => !['records', 'sessions', 'measures'].some(c => Object.keys(store[c]).length);
+const tipHtml = k => {
+  if (!booted || helpMode() === 'off' || store.settings.main?.tips?.includes(k)) return '';
+  if (k === 'start' && !isNewcomer()) return '';
+  const { title, steps } = TIPS[k];
+  return `<div class="tip w"><b>${title}</b><ol>${steps.map(x => (Array.isArray(x) ? `<li><button class="txt" ${x[1]}>${x[0]}</button><span>${x[2]}</span></li>` : `<li>${x}</li>`)).join('')}</ol><button data-tipdone="${k}">わかった</button></div>`;
+};
+onClick('tipdone', k => saveSettings({ tips: [...(store.settings.main?.tips || []), k] }));
+ACTIONS.tipsagain = () => {
+  saveSettings({ tips: [], help: 'on' });
+  showToast('次に画面を開いたとき、使い方がもう一度出ます');
+};
 /* 今見えている画面の説明だけを集める（index.html の data-help が目印） */
 const visibleHelp = () =>
   [...byId('v-' + currentView).querySelectorAll('[data-help]')]
@@ -1026,6 +1040,7 @@ const openHelp = keys =>
   );
 function drawHelp() {
   document.documentElement.classList.toggle('nohelp', helpMode() === 'off');
+  document.querySelectorAll('[data-tip]').forEach(e => setHtml(e, tipHtml(e.dataset.tip)));
   document.querySelectorAll('.qm').forEach(b => (b.hidden = !visibleHelp().length));
 }
 ACTIONS.help = () => openHelp(visibleHelp());
@@ -1055,4 +1070,4 @@ onClick('itemremove', v => {
   );
 });
 
-fileReady('dialogs.js', '1.4');
+fileReady('dialogs.js', '1.6');

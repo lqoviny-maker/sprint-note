@@ -47,9 +47,59 @@ const sessionOf = d => ({
   why: [],
   ...store.sessions[d],
 });
+/* その種目がチーム練習か。src が club のものは「チーム練習」の画面から来たもの、team は自分で付けた印 */
+const isTeamItem = m => m.src === 'club' || !!m.team;
+/* その日のメニューが 'team'（全部チーム）・'own'（全部自主練）・'both'（両方）のどれか */
+const dayKind = d => {
+  const s = sessionOf(d);
+  if (!s.items.length) return s.team ? 'team' : 'own';
+  const n = s.items.filter(isTeamItem).length;
+  return !n ? 'own' : n === s.items.length ? 'team' : 'both';
+};
+const asKind = (m, team) => {
+  const { src, team: _, ...rest } = m;
+  return { ...rest, ...(src && (team || src !== 'club') && { src }), ...(team && src !== 'club' && { team: true }) };
+};
+/* 足す種目を、その日と同じほうにそろえる */
+const sameKind = (d, items) =>
+  dayKind(d) === 'team' ? items.map(m => (m.src ? m : { ...m, team: true })) : items;
+const kindTag = m => `<span class="tag">${isTeamItem(m) ? 'チーム練習' : '自主練'}</span>`;
+/* 種目ごとの切り替えは、両方ある日か、「種目ごとに分ける」を押したときだけ出す */
+let splitKind = false;
+ACTIONS.splitkind = () => {
+  splitKind = !splitKind;
+  render();
+};
+/* 「どちらの練習か」を選ぶ2つのボタン。押すと、その日の全部が変わる */
+const kindButtons = d => {
+  const kind = dayKind(d);
+  return `<div class="row kindrow"><div class="seg">${[
+    ['own', '自主練'],
+    ['team', 'チーム練習'],
+  ]
+    .map(x => `<button data-daykind="${d}/${x[0]}" aria-pressed="${kind === x[0]}">${x[1]}</button>`)
+    .join('')}</div>${currentView === 'menu' && sessionOf(d).items.length > 1 && kind !== 'both' ? `<button class="txt" data-act="splitkind">${splitKind ? '分けるのをやめる' : '種目ごとに分ける'}</button>` : ''}${kind === 'both' ? '<span class="s">両方の種目があります</span>' : ''}</div>`;
+};
+onClick('daykind', v => {
+  const [d, kind] = v.split('/'),
+    team = kind === 'team',
+    items = sessionOf(d).items;
+  if (dayKind(d) === kind) return;
+  // 両方ある日に全部を変えるのは、分けた手間が消えるので、元に戻せるようにする
+  deleteWithUndo(
+    () => updateSession(d, { team, items: items.map(m => asKind(m, team)) }),
+    `${team ? 'チーム練習' : '自主練'}にしました`,
+  );
+});
+onClick('itemkind', v => {
+  const [d, i] = v.split('/');
+  updateSession(d, {
+    items: sessionOf(d).items.map((m, k) => (k === +i ? asKind(m, !isTeamItem(m)) : m)),
+  });
+});
 const updateSession = (d, o) => saveDoc('sessions', d, { ...sessionOf(d), ...o });
 const addMenuItem = (d, name, detail) =>
-  updateSession(d, { items: [...sessionOf(d).items, { name, detail, done: false }] }).then(
+  updateSession(d, { items: [...sessionOf(d).items, ...sameKind(d, [{ name, detail, done: false }])] }).then(
     k => k && showToast(formatDate(d) + 'に追加しました'),
   );
 const feelingTags = () => store.settings.main?.tags || DEFAULT_TAGS;
@@ -95,13 +145,14 @@ function drawMenu() {
     A = document.activeElement;
   byId('d-day').value = currentDay;
 
+  setHtml(byId('daykind'), kindButtons(currentDay));
   setHtml(
     byId('sess'),
     s.items.length
       ? s.items
           .map(
             (m, i) =>
-              `<div class="item mitem" data-id="${currentDay}/${i}"><div class="row sp"><label class="chk grow200"><input type="checkbox" data-menucheck="${i}" ${m.done ? 'checked' : ''}><span class="${m.done ? 'done' : ''} m0">${m.src === 'club' ? '<span class="tag club">チーム練習</span> ' : ''}<b>${escapeHtml(m.name)}</b><br>${escapeHtml(m.detail)}</span></label><span class="nw"><button class="txt" data-itemedit="s/${i}">編集</button><button class="txt" data-itemremove="s/${i}">削除</button></span></div>${m.memo ? `<p class="s">${escapeHtml(m.memo)}</p>` : ''}${
+              `<div class="item mitem" data-id="${currentDay}/${i}"><div class="row sp"><label class="chk grow200"><input type="checkbox" data-menucheck="${i}" ${m.done ? 'checked' : ''}><span class="${m.done ? 'done' : ''} m0"><b>${escapeHtml(m.name)}</b><br>${escapeHtml(m.detail)}</span></label>${splitKind || dayKind(currentDay) === 'both' ? `<button class="kind" data-itemkind="${currentDay}/${i}" aria-label="${isTeamItem(m) ? 'チーム練習' : '自主練'}。押すと変わります">${isTeamItem(m) ? 'チーム練習' : '自主練'} ⇄</button>` : ''}<span class="nw"><button class="txt" data-itemedit="s/${i}">編集</button><button class="txt" data-itemremove="s/${i}">削除</button></span></div>${m.memo ? `<p class="s">${escapeHtml(m.memo)}</p>` : ''}${
                 m.times?.length
                   ? `${timeGroups(m)
                       .map(
@@ -530,7 +581,7 @@ addView('tech', { draw: drawTech });
 const addedToast = ok => ok && showToast(formatDate(currentDay) + 'に入れました');
 onClick('useset', id =>
   updateSession(currentDay, {
-    items: [...sessionOf(currentDay).items, ...freshItems(store.sets[id].items)],
+    items: [...sessionOf(currentDay).items, ...sameKind(currentDay, freshItems(store.sets[id].items))],
   }).then(addedToast),
 );
 onClick('daytag', t => {
@@ -556,4 +607,4 @@ onChange('menucheck', (i, el) =>
   }),
 );
 
-fileReady('training.js', '1.4');
+fileReady('training.js', '1.6');

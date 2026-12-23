@@ -49,18 +49,6 @@
     --onact: #111;
   }
 }
-[data-skin] {
-  --page: none;
-  --blur: none;
-  --pane: var(--bg);
-  --float: var(--bg);
-  --band: var(--track);
-  --hd: var(--body);
-  --hw: 700;
-  --r: 14px;
-  --br: 8px;
-  --ns: normal;
-}
 :root {
   /* 左右の余白 */
   --gut: max(5vw, 16px);
@@ -538,6 +526,56 @@ body::before {
   display: grid;
   grid-template-columns: 112px minmax(0, 1fr);
   gap: 12px;
+}
+/* 初めての画面で1回だけ出す使い方 */
+.tip {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 2px solid var(--act);
+  border-radius: var(--r);
+}
+.tip ol {
+  margin: 8px 0 12px;
+  padding-left: 1.4em;
+}
+.tip li {
+  margin-bottom: 6px;
+}
+.tip .txt {
+  min-height: 40px;
+  margin: 0;
+  padding: 4px 0;
+  font-size: 16px;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.tip li span {
+  display: block;
+  color: var(--sub);
+  font-size: 15px;
+}
+.kindrow {
+  margin-block: 8px 12px;
+}
+/* 自主練とチーム練習を入れ替える小さいボタン */
+#raceday .nums {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#raceday .nums b {
+  font-size: 24px;
+}
+.mitem .kind {
+  min-height: 40px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  color: var(--sub);
+  font-size: 14px;
+}
+#raceday {
+  margin-bottom: 12px;
+  padding: 16px;
+  border: 2px solid var(--act);
+  border-radius: var(--r);
 }
 /* 日誌の1種目：入力欄がどの種目のものか分かるように、面でまとめる */
 .item.mitem {
@@ -2137,28 +2175,45 @@ label :is(input, select, textarea) {
 
 /* 印刷：紙面だけを出す */
 @media print {
-  body * {
-    visibility: hidden;
+  @page {
+    margin: 14mm;
   }
-  #sheet,
-  #sheet * {
-    visibility: visible;
+  :root,
+  body {
+    background: #fff !important;
+  }
+  body::before,
+  body::after,
+  nav,
+  dialog,
+  #fab,
+  #tb,
+  #toast,
+  #rn,
+  main > section:not(#v-view),
+  #v-view :is(.hb, .tabs, #p-view-week),
+  #p-view-sheet > :not(#sheet) {
+    display: none !important;
+  }
+  body,
+  main,
+  .band,
+  .in {
+    display: block;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
   }
   #sheet {
-    position: absolute;
-    inset: 0 0 auto;
     margin: 0;
     padding: 0;
     border: 0;
   }
-  nav,
-  #fab,
-  #tb,
-  #toast {
-    display: none !important;
-  }
-  .sheet tr,
-  .sheet svg {
+  .sheet :is(tr, svg, h2, h3) {
     break-inside: avoid;
+  }
+  .sheet :is(h2, h3) {
+    break-after: avoid;
   }
 }

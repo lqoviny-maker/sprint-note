@@ -89,23 +89,29 @@ document.addEventListener('visibilitychange', () => {
   else if (!document.hidden && currentView === 'meet') drawRace();
   syncRaceClock();
 });
+const ALARM_GRACE = 10;
+/* 今日のレースの手順のうち、時刻が来ていて、まだ知らせていないもの（早い順） */
+const dueSteps = () =>
+  listDocs('races')
+    .filter(r => r.date === todayISO())
+    .flatMap(r => racePlan(r).map(x => ({ ...x, key: [r.id, r.date, x.at, x.t].join('/') })))
+    .filter(x => x.at <= minutesNow() && !firedAlarms.has(x.key))
+    .sort((a, b) => a.at - b.at);
 function tickRaceClock() {
   if (currentView === 'meet' && activeTabs.meet === 'day' && !document.activeElement?.matches('input'))
     drawRace();
-  if (raceAlarmOn)
-    listDocs('races')
-      .filter(r => r.date === todayISO())
-      .forEach(r =>
-        racePlan(r).forEach(x => {
-          const k = r.id + x.m + x.t;
-          if (x.at === minutesNow() && !firedAlarms.has(k)) {
-            firedAlarms.add(k);
-            beep();
-            speakText(x.t + 'の時間です');
-            showToast(clockTime(x.at) + '　' + x.t);
-          }
-        }),
-      );
+  if (raceAlarmOn) {
+    // 画面が消えていて時刻を過ぎていても、10分以内なら知らせる。いくつも過ぎていたら、一番新しいものだけ
+    const late = dueSteps().filter(x => minutesNow() - x.at <= ALARM_GRACE),
+      x = late.at(-1);
+    dueSteps().forEach(y => firedAlarms.add(y.key));
+    if (x) {
+      const ago = minutesNow() - x.at;
+      beep();
+      speakText(x.t + (ago ? `の時間を${ago}分過ぎています` : 'の時間です'));
+      showToast(clockTime(x.at) + '　' + x.t + (ago ? `（${ago}分過ぎています）` : ''));
+    }
+  }
   syncRaceClock();
 }
 const checklist = () => store.check.main?.items || DEFAULT_CHECKLIST.map(t => ({ t, d: false }));
@@ -168,6 +174,8 @@ addView('meet', {
 });
 ACTIONS.alarm = () => {
   raceAlarmOn = !raceAlarmOn;
+  // もう過ぎている分は、オンにしたときに鳴らさない
+  if (raceAlarmOn) dueSteps().forEach(x => firedAlarms.add(x.key));
   unlockAudio();
   if (raceAlarmOn) beep(1);
   drawRace();
@@ -189,4 +197,4 @@ onChange('check', (i, el) =>
   saveChecklist(checklist().map((x, k) => (k == i ? { ...x, d: el.checked } : x))),
 );
 
-fileReady('meet.js', '1.4');
+fileReady('meet.js', '1.6');

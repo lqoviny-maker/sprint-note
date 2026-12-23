@@ -31,11 +31,19 @@ const jogBlock = d =>
     ? `<button class="mb" data-jogopen="list"><span class="tag run">ランニング</span>${jogDayHtml(d)}</button>`
     : '';
 const ownBlock = d => {
-  const items = ownItems(d),
+  // 自主練だけ・チーム練習だけを見ているときは、そちらの種目だけにする
+  const items = ownItems(d).filter(
+      m => listKind === 'all' || (listKind === 'club') === isTeamItem(m),
+    ),
     lines = l =>
       l.map(m => `<span class="block"><b>${escapeHtml(m.name)}</b>　${escapeHtml(m.detail)}</span>`).join('');
   if (items.length)
-    return `<button class="mb" data-day="${d}"><span class="tag own">自主練</span>${lines(items)}</button>`;
+    return `<button class="mb" data-day="${d}">${[false, true]
+      .map(team => items.filter(m => isTeamItem(m) === team))
+      .filter(l => l.length)
+      .map(l => kindTag(l[0]) + lines(l))
+      .join('')}</button>`;
+  if (listKind === 'club') return '';
   // これからの日は、曜日を決めたメニュー表を予定として出す
   const plan =
     d >= todayISO()
@@ -62,7 +70,7 @@ function drawMenuList() {
           ['lift', liftBlock],
           ['jog', jogBlock],
         ]
-          .filter(([k]) => isFeatureOn(k) && (listKind === 'all' || listKind === k))
+          .filter(([k]) => isFeatureOn(k) && (listKind === 'all' || listKind === k || (k === 'own' && listKind === 'club')))
           .map(([, draw]) => draw(d))
           .join(''),
       ])
@@ -150,4 +158,4 @@ ACTIONS.listprint = () => {
   showView('view');
 };
 
-fileReady('menulist.js', '1.4');
+fileReady('menulist.js', '1.6');

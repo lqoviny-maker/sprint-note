@@ -18,24 +18,31 @@ const shownKind = () => (activeTabs.rec === 'race' ? 'race' : 'practice');
 const recordFilter = { gear: '', sky: '', how: '', wind: '' };
 /* 日誌に入れたタイムも、「記録」から見られるようにする。
  * 助走つきの30mと、止まった所からの30mは比べられないので、混ぜずにメニューの名前ごとに分ける */
-const logTimes = () =>
-  Object.keys(store.sessions).flatMap(date =>
-    sessionOf(date).items.flatMap((m, i) => {
-      if (!m.times?.length) return [];
-      const e = effectiveSets(m),
-        tp = isCombo(e) && timeParts(m);
-      return m.times.map((time, k) => ({
-        id: `log-${date}-${i}-${k}`,
-        date,
-        time,
-        dist: String(tp ? e.parts[tp[k]] : isCombo(e) ? '' : metresPerRep(m) || ''),
-        menu: m.name,
-        memo: m.name,
-        how: '手動',
-        at: i * 100 + k,
-      }));
-    }),
-  );
+/* 1日分の読み取りは覚えておく。日誌を直すと中身が新しい物に置き換わるので、その日だけ読み直す */
+const readLogs = new WeakMap();
+function logTimesOf(date) {
+  const day = store.sessions[date],
+    known = readLogs.get(day);
+  if (known) return known;
+  const rows = sessionOf(date).items.flatMap((m, i) => {
+    if (!m.times?.length) return [];
+    const e = effectiveSets(m),
+      tp = isCombo(e) && timeParts(m);
+    return m.times.map((time, k) => ({
+      id: `log-${date}-${i}-${k}`,
+      date,
+      time,
+      dist: String(tp ? e.parts[tp[k]] : isCombo(e) ? '' : metresPerRep(m) || ''),
+      menu: m.name,
+      memo: m.name,
+      how: '手動',
+      at: i * 100 + k,
+    }));
+  });
+  readLogs.set(day, rows);
+  return rows;
+}
+const logTimes = () => Object.keys(store.sessions).flatMap(logTimesOf);
 const logDistances = () => [...new Set(logTimes().map(r => r.dist))].filter(isRunEvent);
 let recordMenu = ''; // '' は「記録」に入れたタイム。それ以外は日誌のメニューの名前
 const logMenus = () => [...new Set(logTimes().filter(r => r.dist === currentEvent).map(r => r.menu))];
@@ -162,6 +169,8 @@ function goalPaceText(best, goal) {
   const pace = Math.abs(best.time - goal) / (days / 7);
   return `${where}まで${days}日` + (days >= 7 ? `・1週間に${pace.toFixed(3)}${eventUnit(currentEvent)}` : '');
 }
+/* グラフに出す目標。日誌のメニュー（加速走など）を見ているときは、種目の目標とは別物なので出さない */
+const shownGoal = () => (recordMenu && shownKind() === 'practice' ? null : currentGoal());
 const isGoalReached = (best, goal) => (isHigherBetter(currentEvent) ? best.time >= goal : best.time <= goal);
 /* 自己ベストを更新した記録だけを、古い順に取り出す */
 function bestHistory(l) {
@@ -275,6 +284,13 @@ onClick('raceresult', id => {
 });
 ACTIONS.addrace = () => addRace();
 ACTIONS.addpractice = () => openEditor('records', null, { kind: 'practice' });
+/* 一覧は新しい30件ずつ。種目や表示を変えたら、30件にもどす */
+let recordLimit = 30,
+  recordListKey = '';
+ACTIONS.morerecords = () => {
+  recordLimit += 100;
+  render();
+};
 function drawRecords() {
   const practice = shownKind() === 'practice',
     menus = practice ? logMenus() : [];
@@ -307,12 +323,17 @@ function drawRecords() {
     all = shownRecords(),
     l = filteredRecords(),
     b = bestRecord(l),
-    g = recordMenu && practice ? null : currentGoal(),
+    g = shownGoal(),
     legal = l.filter(isLegalWind),
     name = escapeHtml(eventName(currentEvent));
   drawSegments(l);
   drawFilter();
   drawBestHistory(l);
+  const listKey = [currentEvent, kind, recordMenu].join('/');
+  if (listKey !== recordListKey) {
+    recordListKey = listKey;
+    recordLimit = 30;
+  }
   byId('recmore').hidden = !all.length;
   setHtml(
     byId('head'),
@@ -329,8 +350,10 @@ function drawRecords() {
     l.length
       ? [...l]
           .reverse()
+          .slice(0, recordLimit)
           .map(r => recordRowHtml(r, b))
-          .join('')
+          .join('') +
+        (l.length > recordLimit ? `<button class="w100 up12" data-act="morerecords">前の記録を見る（あと${l.length - recordLimit}件）</button>` : '')
       : `<p class="empty up12">${
           all.length
             ? 'この条件に合う記録はありません。'
@@ -412,7 +435,7 @@ const pickChartPoint = e => {
   if (selectedRecordId !== s._l[m].id) {
     selectedRecordId = s._l[m].id;
     const l = filteredRecords();
-    drawChart(l, bestRecord(l), currentGoal());
+    drawChart(l, bestRecord(l), shownGoal());
   }
 };
 /* 横になぞるスクロールとぶつからないように、指を離したとき（押しただけのとき）に選ぶ */
@@ -420,7 +443,7 @@ byId('chart').addEventListener('click', pickChartPoint);
 byId('chart').addEventListener('pointermove', e => e.pointerType === 'mouse' && pickChartPoint(e));
 const chartResizeObserver = new ResizeObserver(() => {
   const l = filteredRecords();
-  drawChart(l, bestRecord(l), currentGoal());
+  drawChart(l, bestRecord(l), shownGoal());
 });
 onStart(() => chartResizeObserver.observe(byId('cw')));
 /* 筋トレとランニングの線グラフ。上にいくほど良い記録
@@ -588,6 +611,74 @@ const figuresHtml = a =>
   `<div class="nums">${a.map(x => `<div>${x[0]}<b>${x[1]}</b>${x[2] || ''}</div>`).join('')}</div>`;
 /* 平地（標高0m）として計算する */
 const windCorrected = (t, w) => t * (1.027 - 0.027 * (1 - (w * t) / 100) ** 2);
+/* ---- 大会当日の計算 ----
+ * タイムと風を入れると、風がなかったら何秒か、ベストとの差、平均速度をまとめて出し、そのまま結果に残せる */
+const todayMeet = () => listDocs('meets').find(m => m.date === todayISO());
+const isRaceDay = () => !!todayMeet() || listDocs('races').some(x => x.date === todayISO());
+const raceCalc = { d: '', t: '', w: '', n: '' };
+function raceCalcHtml() {
+  const l = eventList().filter(isRunEvent),
+    planned = String(parseNumber(todayMeet()?.dist));
+  if (!l.includes(raceCalc.d)) raceCalc.d = l.includes(planned) ? planned : l.includes('100') ? '100' : l[0] || '100';
+  const next = listDocs('races')
+    .filter(x => x.date === todayISO())
+    .flatMap(racePlan)
+    .sort((a, b) => a.at - b.at)
+    .find(x => x.at > minutesNow());
+  const field = (k, label, hint) =>
+    `<label>${label}<input id="rc-${k}" data-racecalc="${k}" ${k === 'w' ? '' : 'inputmode="decimal"'} placeholder="${hint}" value="${escapeHtml(raceCalc[k])}" autocomplete="off"></label>`;
+  return `<div class="card w" id="raceday"><div class="row sp"><b>大会当日${todayMeet() ? '　' + escapeHtml(todayMeet().name) : ''}</b><button class="txt" data-helpone="raceday" aria-label="使い方">？ 使い方</button></div>
+ ${next ? `<p class="m0">次は <b>${clockTime(next.at)}　${escapeHtml(next.t)}</b></p>` : ''}
+ ${tipHtml('raceday')}
+ <h3 class="up12">走ったら、すぐ計算</h3>
+ <div class="g"><label>種目<select id="rc-d" data-racecalc="d">${(l.length ? l : ['100']).map(d => `<option value="${d}" ${d === raceCalc.d ? 'selected' : ''}>${d}m</option>`).join('')}</select></label>${field('t', 'タイム（秒）', '11.50')}${field('w', '風（m/s）', '+1.2')}${field('n', '歩数（任意）', '50')}</div>
+ <div id="rc-o" aria-live="polite"></div>
+ <div class="row up10"><button data-open="meet/list">持ち物</button><button data-open="meet/day">時刻の逆算</button></div></div>`;
+}
+function drawRaceCalc() {
+  const out = byId('rc-o');
+  if (!out) return;
+  const t = parseNumber(raceCalc.t),
+    w = parseNumber(raceCalc.w),
+    n = parseNumber(raceCalc.n),
+    d = +raceCalc.d;
+  if (!(t > 3 && t < 600)) return setHtml(out, '<p class="s up8 m0">タイムを入れると、ここに結果が出ます。</p>');
+  const best = bestRecord(
+      listDocs('records').filter(x => x.dist === raceCalc.d && recordKind(x) === 'race'),
+    ),
+    hasWind = raceCalc.w.trim() && Math.abs(w) <= 10,
+    diff = best && Math.round((t - best.time) * 100) / 100,
+    canCorrect = d === 100 && t > 8 && t < 25 && hasWind;
+  setHtml(
+    out,
+    figuresHtml([
+      ...(canCorrect ? [['無風なら 約', windCorrected(t, w).toFixed(2), '秒']] : []),
+      ...(best ? [['大会ベストとの差', (diff > 0 ? '+' : diff < 0 ? '−' : '±') + Math.abs(diff).toFixed(2), '秒']] : []),
+      ['平均速度', (d / t).toFixed(2), 'm/秒'],
+      ...(n > 0 ? [['歩幅', (d / n).toFixed(2), 'm'], ['ピッチ', (n / t).toFixed(2), '歩/秒']] : []),
+    ]) +
+      (hasWind && w > 2 ? '<p class="warn">風が+2.0m/sを超えているので、追い風参考です。公認のベストにはなりません。</p>' : '') +
+      (best && diff < 0 && !(hasWind && w > 2) ? '<p class="best"><b>大会ベスト更新です。</b></p>' : '') +
+      (canCorrect ? '<p class="s">「無風なら」は計算式による目安です。</p>' : d === 100 ? '<p class="s">風を入れると、無風なら何秒かも出ます。</p>' : '') +
+      '<button class="go w100" data-act="raceresultnow">この記録を残す</button>',
+  );
+}
+document.addEventListener('input', e => {
+  const k = e.target.dataset?.racecalc;
+  if (!k) return;
+  raceCalc[k] = e.target.value;
+  drawRaceCalc();
+});
+ACTIONS.raceresultnow = () => {
+  const w = parseNumber(raceCalc.w);
+  addRace({
+    meet: todayMeet()?.name || '',
+    dist: raceCalc.d,
+    time: parseNumber(raceCalc.t),
+    wind: isNaN(w) ? '' : w,
+    memo: raceCalc.n.trim() ? raceCalc.n.trim() + '歩' : '',
+  });
+};
 byId('f-st').oninput = () => {
   const d = +byId('x-d').value,
     t = parseNumber(byId('x-t').value),
@@ -647,4 +738,4 @@ onSubmit('rqf', async () => {
   render();
 });
 
-fileReady('records.js', '1.4');
+fileReady('records.js', '1.6');

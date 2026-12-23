@@ -101,7 +101,7 @@ function drawMenu() {
       ? s.items
           .map(
             (m, i) =>
-              `<div class="item" data-id="${currentDay}/${i}"><div class="row sp"><label class="chk grow200"><input type="checkbox" data-menucheck="${i}" ${m.done ? 'checked' : ''}><span class="${m.done ? 'done' : ''} m0">${m.src === 'club' ? '<span class="tag club">チーム練習</span> ' : ''}<b>${escapeHtml(m.name)}</b><br>${escapeHtml(m.detail)}</span></label><span class="nw"><button class="txt" data-itemedit="s/${i}">編集</button><button class="txt" data-itemremove="s/${i}">削除</button></span></div>${restButton('s/' + i, m)}${m.memo ? `<p class="s">${escapeHtml(m.memo)}</p>` : ''}${
+              `<div class="item" data-id="${currentDay}/${i}"><div class="row sp"><label class="chk grow200"><input type="checkbox" data-menucheck="${i}" ${m.done ? 'checked' : ''}><span class="${m.done ? 'done' : ''} m0">${m.src === 'club' ? '<span class="tag club">チーム練習</span> ' : ''}<b>${escapeHtml(m.name)}</b><br>${escapeHtml(m.detail)}</span></label><span class="nw"><button class="txt" data-itemedit="s/${i}">編集</button><button class="txt" data-itemremove="s/${i}">削除</button></span></div>${m.memo ? `<p class="s">${escapeHtml(m.memo)}</p>` : ''}${
                 m.times?.length
                   ? `${timeGroups(m)
                       .map(
@@ -110,7 +110,7 @@ function drawMenu() {
                       )
                       .join('')}`
                   : ''
-              }${previousSameMenu(m)}<form class="row" data-timeform="${i}"><input type="text" inputmode="decimal" placeholder="タイム 4.12" aria-label="${escapeHtml(m.name)}のタイム" autocomplete="off" style="width:140px"><button>記録</button></form></div>`,
+              }${previousSameMenu(m)}<form class="row up6" data-timeform="${i}"><input type="text" inputmode="decimal" placeholder="タイム 4.12" aria-label="${escapeHtml(m.name)}のタイム" autocomplete="off" style="flex:1"><button>記録</button></form></div>`,
           )
           .join('')
       : `<p class="empty">この日のメニューはまだありません。</p>${suggestedSetButtons(currentDay)}`,
@@ -126,7 +126,6 @@ function drawMenu() {
   byId('bsum').textContent = soreTexts(s).join('、') || 'なし';
   byId('clr').hidden = !store.sessions[currentDay];
   byId('logrun').hidden = !s.items.length;
-  setHtml(byId('rests'), templateChips('rests'));
   setHtml(
     byId('tagsd'),
     [...new Set([...feelingTags(), ...s.tags])]
@@ -143,7 +142,7 @@ function drawMenu() {
     T.length
       ? T.map(
           t =>
-            `<div class="fold"><button class="setb" data-run="${t.id}">${t.wd !== '' ? `<span class="tag">${WEEKDAYS[t.wd]}曜</span> ` : ''}<strong>${escapeHtml(t.name)}</strong>${t.memo ? `<br><span class="s">${escapeHtml(t.memo)}</span>` : ''}${t.items.map((m, i) => `<span style="display:block;padding:7px 0;border-top:1px solid var(--line);margin-top:${i ? 0 : 10}px"><b>${escapeHtml(m.name)}</b>　<span class="s">${escapeHtml(m.detail)}</span></span>`).join('') || '<br><span class="s">まだ中身がありません</span>'}</button><div class="row up12"><button class="go" data-run="${t.id}">大きく開く</button><button data-pick="${t.id}">＋ メニュー</button><span class="nw"><button class="txt" data-edit="sets/${t.id}">名前・曜日</button><button class="txt" data-remove="sets/${t.id}">削除</button></span></div></div>`,
+            `<div class="fold"><button class="setb" data-run="${t.id}">${t.wd !== '' ? `<span class="tag">${WEEKDAYS[t.wd]}曜</span> ` : ''}<strong>${escapeHtml(t.name)}</strong>${t.memo ? `<br><span class="s">${escapeHtml(t.memo)}</span>` : ''}${t.items.map((m, i) => `<span style="display:block;padding:7px 0;border-top:1px solid var(--line);margin-top:${i ? 0 : 10}px"><b>${escapeHtml(m.name)}</b>　<span class="s">${escapeHtml(m.detail)}</span></span>`).join('') || '<br><span class="s">まだ中身がありません</span>'}</button><div class="row up12"><button class="go" data-run="${t.id}">練習を始める</button><button data-pick="${t.id}">＋ メニュー</button><span class="nw"><button class="txt" data-edit="sets/${t.id}">名前・曜日</button><button class="txt" data-remove="sets/${t.id}">削除</button></span></div></div>`,
         ).join('')
       : '<p class="empty">「月曜 加速の日」のように、よくやる組み合わせをまとめておけます。</p>',
   );
@@ -537,4 +536,4 @@ onChange('menucheck', (i, el) =>
   }),
 );
 
-fileReady('training.js', '1.0');
+fileReady('training.js', '1.1');

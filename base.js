@@ -360,4 +360,4 @@ const onStart = fn => startTasks.push(fn);
 const ACTIONS = {};
 onClick('act', (name, b) => ACTIONS[name](b));
 
-fileReady('base.js', '1.0');
+fileReady('base.js', '1.1');

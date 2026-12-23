@@ -190,21 +190,35 @@ const WEAR_LEVELS = ['良好', '少し減ってきた', '交換したい'];
 /* ---- デザイン ---- */
 const DESIGN_PRESETS = [
   [
+    'simple',
+    'シンプル',
+    '白と灰色に、紫を1色だけ。端末が暗い設定なら黒になる',
+    '定番',
+    {
+      track: '#1d1d22',
+      act: '#6d3fd6',
+      gold: '#b99cff',
+      bg: 'auto',
+      num: 'Saira Semi Condensed',
+      hd: '',
+      body: '',
+      r: 2,
+    },
+  ],
+  [
     'tartan',
     'タータン',
-    '競技場の赤いトラック',
+    'トラックの赤',
     '定番',
     {
       track: '#a93a26',
       act: '#a93a26',
       gold: '#ffd65c',
-      line: '#ffffff',
       bg: 'auto',
       num: 'Saira Semi Condensed',
       hd: 'Zen Kaku Gothic New',
       body: 'Zen Kaku Gothic New',
       r: 2,
-      st: 'one',
     },
   ],
   [
@@ -216,13 +230,11 @@ const DESIGN_PRESETS = [
       track: '#007aa3',
       act: '#007aa3',
       gold: '#ffe45c',
-      line: '#6fe0f0',
       bg: 'white',
       num: 'Barlow Condensed',
       hd: 'M PLUS 1p',
       body: 'M PLUS 1p',
       r: 2,
-      st: 'three',
       ital: true,
     },
   ],
@@ -234,17 +246,13 @@ const DESIGN_PRESETS = [
     {
       track: '#c8e0fa',
       act: '#8fbdee',
-      mist: '#d9f3f1',
       gold: '#e0607a',
-      line: '#ffffff',
       bg: 'free',
       bgc: '#f9fcff',
-      glass: 2,
       num: 'Barlow Condensed',
       hd: 'Zen Kaku Gothic New',
       body: 'Zen Kaku Gothic New',
       r: 2,
-      st: 'none',
     },
   ],
   [
@@ -256,14 +264,12 @@ const DESIGN_PRESETS = [
       track: '#13294f',
       act: '#6cbcff',
       gold: '#ffd166',
-      line: '#6cbcff',
       bg: 'free',
       bgc: '#0a1122',
       num: 'Saira Semi Condensed',
       hd: 'Zen Kaku Gothic New',
       body: 'Zen Kaku Gothic New',
       r: 2,
-      st: 'thin',
     },
   ],
   [
@@ -276,7 +282,6 @@ const DESIGN_PRESETS = [
       act: '#cf9cf2',
       mist: '#5b4a9c',
       gold: '#ffffff',
-      line: '#b266e6',
       bg: 'free',
       bgc: '#0f0f14',
       glass: 1,
@@ -284,7 +289,6 @@ const DESIGN_PRESETS = [
       hd: 'Zen Kaku Gothic New',
       body: 'Zen Kaku Gothic New',
       r: 2,
-      st: 'thin',
     },
   ],
 ];
@@ -310,11 +314,7 @@ const HELP = {
   wind: ['風の補正', '追い風はプラス、向かい風はマイナスで入れます。無風だったら何秒くらいかが分かります。'],
   log: [
     '日誌',
-    'その日の練習を残す画面です。「＋ メニュー」で追加し、走ったらタイムを入れます。日付は矢印で移動できます。',
-  ],
-  rest: [
-    'レストタイマー',
-    '時間を押すと下に出るので、「スタート」で始めます。「＋ 自由に入力」で好きな時間を決められ、一度使った時間は次からボタンになります。いらない時間は「編集」の×で消せます。画面を開いたままにしてください。',
+    'その日の練習を残す画面です。「＋ メニュー」で追加し、走ったらタイムを入れます。日付は矢印で移動できます。レストを計りながら進めたいときは「練習を始める」を押すと、大きな画面に切り替わります。レストの時間は、メニューの「編集」で決められます。',
   ],
   club: [
     'チーム練習',
@@ -382,7 +382,7 @@ const HELP = {
   ],
   look: [
     'デザイン',
-    '好きな見本を押すと、全体の色と書体が変わります。',
+    '好きな見本を押すと、全体の色が変わります。',
   ],
   data: [
     'データの書き出し',
@@ -433,4 +433,4 @@ const HOME_CARDS = {
   cue: 'いまの意識',
 };
 
-fileReady('texts.js', '1.0');
+fileReady('texts.js', '1.1');

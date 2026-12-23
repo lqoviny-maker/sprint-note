@@ -731,7 +731,7 @@ function drawWorkout() {
   if (workout.v === 'list') {
     setHtml(
       R,
-      `<div class="row sp"><button class="txt" data-workout="close">× 閉じる</button><span class="cnt" style="font-size:24px">${workout.w === 's' ? dn + ' / ' + l.length : l.length + '種目'}</span></div>${viewButtons()}<h1>${escapeHtml(name)}</h1>${helpHTML('run')}${workout.fin ? `<p class="de">おつかれさまでした。${dn === l.length ? '全部終わりました。' : dn + '種目を終えました。'}</p>` : ''}<div style="margin-block:12px 16px">${
+      `<div class="row sp"><button class="txt" data-workout="close">× 閉じる</button><span class="cnt" style="font-size:24px">${workout.w === 's' ? dn + ' / ' + l.length : l.length + '種目'}</span></div>${viewButtons()}<h1>${escapeHtml(name)}</h1>${helpMode() === 'on' ? '<button class="txt" data-helpone="run" style="align-self:flex-start;width:auto;margin-inline:0;padding-left:0">？ 進め方</button>' : ''}${workout.fin ? `<p class="de">おつかれさまでした。${dn === l.length ? '全部終わりました。' : dn + '種目を終えました。'}</p>` : ''}<div style="margin-block:12px 16px">${
         l
           .map(([m, i], p) => {
             return `<div class="rl ${m.done ? 'd' : ''}"><b>${m.done ? '✓' : p + 1}</b><button class="go1" data-workout="go/${p}"><strong>${escapeHtml(m.name)}</strong>${escapeHtml(m.detail)}<span class="s block">${effectiveSets(m).n}${isCombo(effectiveSets(m)) ? 'セット' : '本'}${effectiveSets(m).k ? '　動く' + formatDuration(effectiveSets(m).k) : ''}${m.times?.length ? '　' + itemTimesText(m) : ''}</span></button>${restButton(workout.w + '/' + i, m)}<span class="nw"><button class="txt" data-itemedit="${workout.w}/${i}">編集</button><button class="txt" data-itemremove="${workout.w}/${i}">削除</button></span></div>`;
@@ -921,4 +921,4 @@ onClick('timepreset', v => {
   else pickTemplate(kind, +x);
 });
 
-fileReady('timer.js', '1.0');
+fileReady('timer.js', '1.1');

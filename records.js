@@ -265,8 +265,8 @@ function drawRecords() {
       ? [...l]
           .reverse()
           .map(
-            r => `<div class="item"><div class="row sp"><span class="t">${r.time.toFixed(2)}</span><span class="s">${formatDate(r.date)}　${escapeHtml(r.how)}${r.wind != null ? '　風 ' + (r.wind > 0 ? '+' : '') + r.wind.toFixed(1) : ''}</span></div>
- <div class="row sp"><span>${r === b || r.id === b?.id ? '<span class="tag">自己ベスト</span> ' : ''}${isLegalWind(r) ? '' : '<span class="tag">追い風参考</span> '}${r.meet ? `<span class="tag">公式</span> ${escapeHtml(r.meet)}　` : ''}${escapeHtml(r.memo)}${recordDetails(r) ? `<span class="s block">${escapeHtml(recordDetails(r))}</span>` : ''}</span><span><span class="nw"><button class="txt" data-edit="records/${r.id}">編集</button><button class="txt" data-remove="records/${r.id}">削除</button></span></span></div></div>`,
+            r => `<div class="item"><div class="row"><span class="t">${r.time.toFixed(2)}</span><span class="s">${formatDate(r.date)}　${escapeHtml(r.how)}${r.wind != null ? '　風 ' + (r.wind > 0 ? '+' : '') + r.wind.toFixed(1) : ''}</span><span class="nw" style="margin-left:auto"><button class="txt" data-edit="records/${r.id}">編集</button><button class="txt" data-remove="records/${r.id}">削除</button></span></div>
+ <div class="row sp"><span>${r === b || r.id === b?.id ? '<span class="tag">自己ベスト</span> ' : ''}${isLegalWind(r) ? '' : '<span class="tag">追い風参考</span> '}${r.meet ? `<span class="tag">公式</span> ${escapeHtml(r.meet)}　` : ''}${escapeHtml(r.memo)}${recordDetails(r) ? `<span class="s block">${escapeHtml(recordDetails(r))}</span>` : ''}</span></div></div>`,
           )
           .join('')
       : `<p class="empty">${currentRecords().length ? 'この条件に合う記録はありません。' : `まだ${escapeHtml(eventName(currentEvent))}の記録がありません。`}</p>`,
@@ -614,4 +614,4 @@ onSubmit('rqf', async () => {
   render();
 });
 
-fileReady('records.js', '1.0');
+fileReady('records.js', '1.1');

@@ -189,4 +189,4 @@ onChange('check', (i, el) =>
   saveChecklist(checklist().map((x, k) => (k == i ? { ...x, d: el.checked } : x))),
 );
 
-fileReady('meet.js', '1.0');
+fileReady('meet.js', '1.1');

@@ -55,7 +55,7 @@ function drawHome() {
   byId('h-date').textContent = `${d.getMonth() + 1}月${d.getDate()}日 ${WEEKDAYS[d.getDay()]}曜日`;
   const H = {
     cond: () =>
-      `<div class="card w"><b style="display:block;margin-bottom:8px">今日の調子</b>${conditionHtml(t, s)}</div>`,
+      `<div class="card w condrow"><b>今日の調子</b>${conditionHtml(t, s)}</div>`,
     quick: () =>
       `<form class="card w" id="hqf"><div class="chips">${eventList()
         .map(
@@ -75,7 +75,7 @@ function drawHome() {
     body: () =>
       `<button class="card w" data-open="menu/body"><span class="s">体の張り</span><b style="display:block;font-size:18px;margin-top:6px">${so.join('、') || '記録なし'}</b></button>`,
     menu: () =>
-      `<div class="card w"><div class="row sp"><b><span class="tag own">自主練</span> 今日のメニュー</b><button class="txt" data-open="menu/log">${own.length ? own.filter(([x]) => x.done).length + ' / ' + own.length + '　開く' : '開く'}</button></div>${own.length ? '<button class="go" data-run="own" style="width:100%;margin-block:8px">練習を始める</button>' : ''}${own.map(([x, i]) => `<label class="chk" style="padding:8px 0"><input type="checkbox" data-menucheck="${i}" ${x.done ? 'checked' : ''}><span class="${x.done ? 'done' : ''} m0"><b>${escapeHtml(x.name)}</b><br>${escapeHtml(x.times?.length ? itemTimesText(x) : x.detail)}</span></label>`).join('') || `<p class="s">まだ決まっていません。</p>${suggestedSetButtons(t)} <button class="up10" data-act="pick">＋ メニュー</button>`}</div>`,
+      `<div class="card w"><div class="row sp"><b><span class="tag own">自主練</span> 今日のメニュー</b><button class="txt" data-open="menu/log">${own.length ? own.filter(([x]) => x.done).length + ' / ' + own.length + '　開く' : '開く'}</button></div>${own.length ? '<button data-run="own" style="width:100%;margin-block:8px">練習を始める</button>' : ''}${own.map(([x, i]) => `<label class="chk" style="padding:8px 0"><input type="checkbox" data-menucheck="${i}" ${x.done ? 'checked' : ''}><span class="${x.done ? 'done' : ''} m0"><b>${escapeHtml(x.name)}</b><br>${escapeHtml(x.times?.length ? itemTimesText(x) : x.detail)}</span></label>`).join('') || `<p class="s">まだ決まっていません。</p>${suggestedSetButtons(t)} <button class="up10" data-act="pick">＋ メニュー</button>`}</div>`,
     cue: () =>
       `<button class="card soft w" data-open="menu/cue"><span class="s">いまの意識</span><b style="display:block;font-size:20px">${
         q.length
@@ -287,9 +287,9 @@ function render() {
     if (booted) ensureValidEvent();
     const view = VIEWS[currentView];
     drawTabs(currentView);
-    drawHelp();
     view.draw?.();
     view.tabs?.find(([k]) => k === activeTabs[currentView])[2]?.();
+    drawHelp();
     drawConditionAlert();
     if (workout) drawWorkout();
     syncRaceClock();
@@ -377,4 +377,4 @@ started = true;
 startTasks.forEach(fn => fn());
 showView('home');
 startApp();
-fileReady('app.js', '1.0');
+fileReady('app.js', '1.1');

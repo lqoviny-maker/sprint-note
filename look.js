@@ -20,7 +20,7 @@ const googleFontUrl = (l, t) =>
   '&display=swap';
 let currentLook = '',
   appliedLookKey = '';
-const presetConfig = k => ({ bgc: '#ffffff', ital: false, ...(PRESET_CONFIG[k] || PRESET_CONFIG.tartan) });
+const presetConfig = k => ({ bgc: '#ffffff', ital: false, ...(PRESET_CONFIG[k] || PRESET_CONFIG.simple) });
 /* 色の計算：どんな色を選んでも文字が読める明るさに合わせる */
 const hexToRgb = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16));
 const rgbToHex = a => '#' + a.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
@@ -78,7 +78,6 @@ const level = (list, x) => list[+x] || list[0];
 function lookVariables(c) {
   const glass = level(GLASS_LEVELS, c.glass),
     isGlass = glass.pane < 1,
-    L = validColor(c.line, '#c8202f'),
     set = bg => {
       const dark = readableOn(bg) === '#ffffff',
         track = validColor(c.track, '#14284f'),
@@ -126,7 +125,7 @@ function lookVariables(c) {
           ? rgba(dark ? '#ffffff' : mixColor('#ffffff', track, 0.12), dark ? 0.09 : glass.pane * 0.9)
           : dark
             ? mixColor(bg, '#ffffff', 0.07)
-            : mixColor(bg, track, 0.06),
+            : mixColor(bg, ink, 0.06),
         act,
         onact: readableOn(act),
         fill,
@@ -137,8 +136,6 @@ function lookVariables(c) {
         pane: isGlass ? rgba(dark ? '#ffffff' : '#ffffff', dark ? 0.07 : glass.pane) : bg,
         float: isGlass ? rgba(mixColor(bg, dark ? '#ffffff' : page[2], 0.12), 0.8) : bg,
         band: isGlass ? rgba(track, Math.round(alpha * 100) / 100) : track,
-        on: isGlass ? fill : ink,
-        onon: isGlass ? readableOn(fill) : bg,
         track: solid,
         chalk,
         cap: capColor(solid, dark ? '#1a1626' : act),
@@ -169,23 +166,14 @@ function lookVariables(c) {
     '--r': R[0] + 'px',
     '--br': R[1] + 'px',
     '--ns': c.ital ? 'italic' : 'normal',
-    '--sh': { none: '0px', one: '6px', thin: '8px' }[c.st] || '14px',
-    '--stripe':
-      {
-        one: `linear-gradient(${L},${L})`,
-        three: `linear-gradient(${L} 0 5px,#ffffff 5px 9px,${L} 9px)`,
-        thin: `linear-gradient(${L} 0 2px,transparent 2px 6px,${L} 6px)`,
-        diag: `repeating-linear-gradient(-60deg,${L} 0 14px,${P[0].track} 14px 22px)`,
-        block: `linear-gradient(90deg,${L} 0 34%,${P[0].chalk} 34% 67%,${validColor(c.act, L)} 67%)`,
-      }[c.st] || 'none',
     'color-scheme': P[1] ? '' : readableOn(B[0]) === '#ffffff' ? 'dark' : 'light',
   });
   return o;
 }
-const LOOK_VARIABLE_NAMES = Object.keys(lookVariables(presetConfig('tartan')));
+const LOOK_VARIABLE_NAMES = Object.keys(lookVariables(presetConfig('simple')));
 function applyLook(k) {
   const E = document.documentElement;
-  if (!PRESET_CONFIG[k]) k = 'tartan';
+  if (!PRESET_CONFIG[k]) k = 'simple';
   if (k === appliedLookKey) return;
   appliedLookKey = currentLook = k;
   E.dataset.skin = 'custom';
@@ -202,33 +190,17 @@ function applyLook(k) {
     logError('skin', err);
   }
   const m = document.querySelector('meta[name=theme-color]');
-  if (m)
-    m.content =
-      getComputedStyle(E)
-        .getPropertyValue('--track')
-        .match(/#\w{6}/)?.[0] || '#14284f';
+  if (m) m.content = getComputedStyle(document.body).backgroundColor;
 }
-/* 見本用のフォントは、見本に出る文字だけを読み込んで通信を抑える */
-const loadedFontPreviews = new Set();
-const loadFontPreview = u => {
-  if (loadedFontPreviews.has(u)) return;
-  loadedFontPreviews.add(u);
-  const l = document.createElement('link');
-  l.rel = 'stylesheet';
-  l.crossOrigin = 'anonymous';
-  l.href = u;
-  document.head.insertBefore(l, document.head.contains(byId('font')) ? byId('font') : null);
-};
+/* 見本の丸に出す、背景とボタンの色 */
+const lookColors = c => ({
+  bg: { white: '#ffffff', black: '#101114', free: c.bgc }[c.bg] || '#ffffff',
+  fill: c.act,
+});
 function drawSettings() {
   const J = JSON.stringify(store).length;
   byId('dsize').textContent =
     `記録の大きさ：約${J < 1024 ? 1 : Math.round(J / 1024)}KB（動画は含みません）${store.settings.main?.bk ? '　最後の書き出し：' + formatDate(store.settings.main.bk) : ''}`;
-  loadFontPreview(
-    googleFontUrl(
-      DESIGN_PRESETS.flatMap(x => [x[4].num, x[4].hd]),
-      '7.66' + DESIGN_PRESETS.map(x => x[1]).join(''),
-    ),
-  );
   setHtml(
     byId('feat'),
     FEATURES.map(
@@ -238,15 +210,10 @@ function drawSettings() {
   );
   setHtml(
     byId('skins'),
-    DESIGN_PRESETS.map(
-      ([k, name, about]) =>
-        `<button class="skin" data-skin="custom" data-lookuse="${k}" aria-pressed="${currentLook === k}" style="${escapeHtml(
-          Object.entries(lookVariables(presetConfig(k)))
-            .filter(x => x[1])
-            .map(x => x.join(':'))
-            .join(';'),
-        )}"><span class="a"><b style="font-style:var(--ns)">7.66</b><svg viewBox="0 0 120 52" aria-hidden="true"><path d="M6 44L40 28L74 32L110 10" fill="none" stroke="var(--chalk)" stroke-width="3"/><circle cx="110" cy="10" r="6" fill="var(--gold)"/></svg></span><span class="st"></span><span class="b"><span class="nm">${name}</span>　<i>${currentLook === k ? '使用中' : '使う'}</i><br>${about}</span></button>`,
-    ).join(''),
+    DESIGN_PRESETS.map(([k, name, about, , c]) => {
+      const { bg, fill } = lookColors(c);
+      return `<button class="skin" data-lookuse="${k}" aria-pressed="${currentLook === k}"><i style="background:linear-gradient(135deg,${bg} 50%,${fill} 50%)"></i><span><b>${name}</b><br><span class="s">${about}</span></span></button>`;
+    }).join(''),
   );
   setHtml(
     byId('hset'),
@@ -269,4 +236,4 @@ onChange('feature', (k, el) => {
   saveSettings({ off: el.checked ? off : [...off, k] });
 });
 
-fileReady('look.js', '1.0');
+fileReady('look.js', '1.1');

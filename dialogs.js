@@ -987,22 +987,23 @@ ACTIONS.imp = () => {
   };
 };
 const helpMode = () => (store.settings.main?.help === 'off' ? 'off' : 'on');
-const hiddenHelp = () => store.settings.main?.helpX || [];
-function helpHTML(k) {
-  if (helpMode() === 'off') return '';
-  return !hiddenHelp().includes(k)
-    ? `<div class="help"><span><b>${HELP[k][0]}</b>${HELP[k][1]}</span><button data-helptoggle="${k}" aria-label="${HELP[k][0]}の説明を隠す">隠す</button></div>`
-    : `<button class="hq" data-helptoggle="${k}" aria-label="${HELP[k][0]}の使い方を見る">？ 使い方</button>`;
-}
+/* 今見えている画面の説明だけを集める（index.html の data-help が目印） */
+const visibleHelp = () =>
+  [...byId('v-' + currentView).querySelectorAll('[data-help]')]
+    .filter(e => !e.closest('[hidden]'))
+    .map(e => e.dataset.help);
+const openHelp = keys =>
+  openDialog(
+    dialogHead('使い方') +
+      keys.map(k => `<h3 class="up18">${HELP[k][0]}</h3><p class="m0">${HELP[k][1]}</p>`).join(''),
+  );
 function drawHelp() {
-  document.querySelectorAll('[data-help]').forEach(e => setHtml(e, helpHTML(e.dataset.help)));
+  document.documentElement.classList.toggle('nohelp', helpMode() === 'off');
+  document.querySelectorAll('.qm').forEach(b => (b.hidden = !visibleHelp().length));
 }
-onClick('helptoggle', k =>
-  saveSettings({
-    helpX: hiddenHelp().includes(k) ? hiddenHelp().filter(x => x !== k) : [...hiddenHelp(), k],
-  }),
-);
-onClick('helpmode', help => saveSettings({ help, helpX: [] }));
+ACTIONS.help = () => openHelp(visibleHelp());
+onClick('helpone', k => openHelp([k]));
+onClick('helpmode', help => saveSettings({ help }));
 onClick('new', c => openEditor(c));
 onClick('edit', v => openEditor(...v.split('/')));
 onClick('itemedit', v => {
@@ -1027,4 +1028,4 @@ onClick('itemremove', v => {
   );
 });
 
-fileReady('dialogs.js', '1.0');
+fileReady('dialogs.js', '1.1');

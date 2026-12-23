@@ -164,15 +164,15 @@ function drawClubDay() {
       (c.off
         ? ''
         : `${last ? `<p class="warn up12"><b>前回の反省点</b>（${shortDate(last.day)}）<br><span class="prewrap">${escapeHtml(last.fix)}</span></p>` : ''}
- <h3 class="up18">時期</h3><div class="seg">${toggles('clubseason', clubSeasons(), x => x === c.season)}</div>
- ${meet && c.season !== '大会前' && clubSeasons().includes('大会前') ? `<p class="s up6 m0">${escapeHtml(meet.name)}${left ? `まであと${left}日` : 'の日'}です。<button class="txt" data-clubseason="大会前">「大会前」にする</button></p>` : ''}
- <label class="up14"><b>ねらい</b><input id="club-aim-${d}" data-clubtext="${d}/aim" value="${escapeHtml(c.aim)}" placeholder="加速の強化" autocomplete="off"></label>
- <h3 class="up14">内容<button class="txt" data-act="clubthemes">言葉を編集</button></h3><div class="seg">${toggles('clubtheme', [...new Set([...clubThemes(), ...c.themes])], x => c.themes.includes(x))}</div>
  <h3 class="up18">練習メニュー<button class="txt" data-act="clubgroups">${clubGroups().length ? '組を編集' : '組に分ける'}</button></h3>${clubGroups().length ? `<div class="seg">${['', ...clubGroups()].map(g => `<button data-clubpart="${escapeHtml(g)}" aria-pressed="${g === part}">${escapeHtml(g || '全員')}${(g ? c.menus[g] : c.menu)?.trim() ? ' ✓' : ''}</button>`).join('')}</div>` : ''}
  <textarea class="up8 clubmenu" id="club-menu-${escapeHtml(part)}-${d}" data-clubtext="${d}/${part ? 'menus/' + escapeHtml(part) : 'menu'}" aria-label="${escapeHtml(part || '全員')}のメニュー" placeholder="ジョグ 10分&#10;300m×3本 レスト10分&#10;流し 80m×2">${escapeHtml(part ? c.menus[part] || '' : c.menu)}</textarea>
  ${others.map(([g, t]) => `<p class="s prewrap up8 m0"><b>${escapeHtml(g || '全員')}</b>\n${escapeHtml(t)}</p>`).join('')}
- <div class="row up8"><button data-act="clubstart" ${clubRunText(c, part) ? '' : 'disabled'}>大きく表示して始める</button><button class="txt" data-act="clubcopy">前のメニューを写す</button><button class="txt" data-act="clublist">一覧で見る</button></div>
- <h3 class="up28">キツさ　<span class="s">${c.hard ? c.hard + '　' + HARD_WORDS[c.hard] : '1が楽、10が限界'}</span></h3>
+ <div class="row up8"><button data-act="clubstart" ${clubRunText(c, part) ? '' : 'disabled'}>練習を始める</button><button class="txt" data-act="clubcopy">前のメニューを写す</button><button class="txt" data-act="clublist">一覧で見る</button></div>
+ <details class="fold" data-id="club-aims"><summary>時期・ねらい・内容<span class="s block">${escapeHtml(clubHeadText(c))}</span></summary><h3>時期</h3><div class="seg">${toggles('clubseason', clubSeasons(), x => x === c.season)}</div>
+ ${meet && c.season !== '大会前' && clubSeasons().includes('大会前') ? `<p class="s up6 m0">${escapeHtml(meet.name)}${left ? `まであと${left}日` : 'の日'}です。<button class="txt" data-clubseason="大会前">「大会前」にする</button></p>` : ''}
+ <label class="up14"><b>ねらい</b><input id="club-aim-${d}" data-clubtext="${d}/aim" value="${escapeHtml(c.aim)}" placeholder="加速の強化" autocomplete="off"></label>
+ <h3 class="up14">内容<button class="txt" data-act="clubthemes">言葉を編集</button></h3><div class="seg">${toggles('clubtheme', [...new Set([...clubThemes(), ...c.themes])], x => c.themes.includes(x))}</div></details>
+ <h3 class="up18">キツさ　<span class="s">${c.hard ? c.hard + '　' + HARD_WORDS[c.hard] : '1が楽、10が限界'}</span></h3>
  <div class="hard" role="group" aria-label="キツさ">${HARD_WORDS.slice(1)
    .map(
      (w, i) =>
@@ -436,4 +436,4 @@ Object.assign(ACTIONS, {
   },
 });
 
-fileReady('club.js', '1.0');
+fileReady('club.js', '1.1');

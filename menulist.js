@@ -90,13 +90,13 @@ function drawMenuList() {
     pick(
       'listweeks',
       [
-        ['1', '1週間'],
-        ['4', '4週間'],
+        ['1', '1週'],
+        ['4', '4週'],
       ],
       listWeeks,
     ),
   );
-  byId('ml-range').textContent = shortDate(listFrom) + '〜' + shortDate(last);
+  byId('ml-range').textContent = [listFrom, last].map(d => shortDate(d).split('（')[0]).join('〜');
   setHtml(
     byId('ml'),
     rows
@@ -150,4 +150,4 @@ ACTIONS.listprint = () => {
   showView('view');
 };
 
-fileReady('menulist.js', '1.0');
+fileReady('menulist.js', '1.1');

@@ -533,4 +533,4 @@ onClick('still', id => openStill(id));
 onClick('layout', setCompareLayout);
 onClick('nudge', v => nudgeCompare(...v.split('/').map(Number)));
 
-fileReady('video.js', '1.0');
+fileReady('video.js', '1.1');

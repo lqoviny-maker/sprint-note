@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon.png?v=1">
 <link rel="icon" href="icon.png?v=1">
 <link id="font" rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@700&display=swap">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=9">
 <script>
 /* iPhoneのホーム画面から開いたとき：時計や電池と重ならないように、上に帯を取る */
 document.documentElement.classList.add('site');
@@ -64,7 +64,9 @@ addEventListener('load', () => {
  <div class="hb row"><h1>計算</h1><button class="back txt" data-go="more" aria-label="もどる">‹</button><button class="qm" data-act="help" aria-label="使い方"><span>？</span></button></div>
   <div data-tip="calc"></div><h2>ストライドとピッチ</h2><div data-help="st"></div><form class="g" id="f-st"><label>距離<select id="x-d"><option>100</option><option>60</option><option>200</option><option>400</option></select></label><label>タイム（秒）<input id="x-t" inputmode="decimal" placeholder="11.50" autocomplete="off"></label><label>歩数<input id="x-n" inputmode="decimal" placeholder="50.5" autocomplete="off"></label></form><div id="x-o"></div>
   <h2>風の補正（100m）</h2><div data-help="wind"></div><form class="g" id="f-w"><label>タイム（秒）<input id="z-t" inputmode="decimal" placeholder="10.80" autocomplete="off"></label><label>風（m/s）<input id="z-w" placeholder="+2.5" autocomplete="off"></label></form><div id="z-o"></div>
-  <p class="s">計算式：<a href="https://arxiv.org/abs/physics/0006057">Mureikaの100m風・標高補正式</a>（標高0mとして計算）。目安の値で、公認記録にはなりません。</p>
+  <p class="s up8">200mは、曲走路があってレーンや風の向きで大きく変わるため、数字は出していません。</p>
+  <h2>手動から電動へ</h2><div data-help="fat"></div><form class="g" id="f-h"><label>距離<select id="h-d"><option value="0.24">100m・200m</option><option value="0.14">400m</option></select></label><label>手動のタイム（秒）<input id="h-t" inputmode="decimal" placeholder="11.3" autocomplete="off"></label></form><div id="h-o"></div>
+  <h2>計算のもと</h2><p class="s">風の補正：<a href="https://arxiv.org/abs/physics/0006057">Mureikaの100m風・標高補正式</a>（標高0mとして計算）。目安の値で、公認記録にはなりません。</p>
 </div></div></section>
 
 <section id="v-clock" hidden><div class="band"><div class="in">
@@ -81,7 +83,7 @@ addEventListener('load', () => {
 
 <section id="v-more" hidden><div class="band"><div class="in">
  <div class="hb row"><h1>もっと</h1></div>
-<div class="mt"><button data-go="clock"><b>タイマー</b><span class="s">レスト・ストップウォッチ</span></button><button data-go="meet"><b>試合</b><span class="s">日程・持ち物・スパイク</span></button><button data-clubopen="today" data-needs="club"><b>チーム練習</b><span class="s">予定・メニュー</span></button><button data-liftopen="today" data-needs="lift"><b>筋トレ</b><span class="s">重さ・回数・推移</span></button><button data-jogopen="list" data-needs="jog"><b>ランニング</b><span class="s">距離・時間・推移</span></button><button data-go="vol"><b>練習量</b><span class="s">週ごとの走った距離</span></button><button data-go="calc"><b>計算</b><span class="s">歩幅・風の補正</span></button><button data-go="tech"><b>図鑑</b><span class="s">技術とドリル</span></button><button data-menulist="all"><b>一覧・印刷</b><span class="s">週ごと・写真・PDF</span></button><button data-go="set"><b>設定</b><span class="s">機能・デザイン・データ</span></button></div><button class="up18" id="morefeat" data-go="set">＋ チーム練習・筋トレ・ランニングも使う</button>
+<div class="mt"><button data-go="clock"><b>タイマー</b><span class="s">レスト・ストップウォッチ</span></button><button data-go="meet"><b>試合</b><span class="s">日程・持ち物・足合わせ</span></button><button data-clubopen="today" data-needs="club"><b>チーム練習</b><span class="s">予定・メニュー</span></button><button data-liftopen="today" data-needs="lift"><b>筋トレ</b><span class="s">重さ・回数・推移</span></button><button data-jogopen="list" data-needs="jog"><b>ランニング</b><span class="s">距離・時間・推移</span></button><button data-go="vol"><b>練習量</b><span class="s">週ごとの走った距離</span></button><button data-go="calc"><b>計算</b><span class="s">歩幅・風・手動と電動</span></button><button data-go="tech"><b>図鑑</b><span class="s">技術とドリル</span></button><button data-menulist="all"><b>一覧・印刷</b><span class="s">週ごと・写真・PDF</span></button><button data-go="set"><b>設定</b><span class="s">機能・デザイン・データ</span></button></div><button class="up18" id="morefeat" data-go="set">＋ チーム練習・筋トレ・ランニングも使う</button>
 </div></div></section>
 
 <section id="v-view" hidden><div class="band"><div class="in">
@@ -101,7 +103,7 @@ addEventListener('load', () => {
 
 <section id="v-video" hidden><div class="band"><div class="in">
  <div class="hb row"><h1>走りの動画</h1><button class="qm" data-act="help" aria-label="使い方"><span>？</span></button></div><div class="tabs" id="mode"></div>
- <div id="p-see"><div data-help="meas"></div><div data-help="line"></div><div data-help="note"></div>
+ <div id="p-see"><div data-tip="video"></div><div data-help="meas"></div><div data-help="line"></div><div data-help="note"></div>
  <div id="vintro"><h2>スマホの動画で、走りを数字にする</h2><div id="vsample" class="sample"><p class="s m0">測るとこうなります（見本の数字）</p><div class="nums"><div>接地時間<b>0.108</b>秒</div><div>ピッチ<b>4.44</b>歩/秒</div><div>歩幅<b>2.05</b>m</div></div><svg viewBox="0 0 320 70" role="img" aria-label="接地時間が短くなっていく線グラフの見本"><path d="M14 56L84 48L154 50L224 30L302 14" fill="none" stroke="var(--act)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="302" cy="14" r="6" fill="var(--act)"/></svg></div></div>
  <label class="filebtn" id="filebtn"><span id="filet">動画を選ぶ</span><input id="file" type="file" accept="video/*"></label>
  <div id="filenote"><p class="s up8">真横から、全身が大きく写るように撮ってください。スローモーションだと、より正確に測れます。動画は送信も保存もされません。</p>
@@ -144,7 +146,7 @@ addEventListener('load', () => {
  <div class="g"><label>キツさ<select id="s-hard"></select></label><label>睡眠（時間）<input id="s-sleep" inputmode="decimal" placeholder="7.5" autocomplete="off"></label></div>
  <div class="row sp up14"><h3 class="m0">感覚</h3><button class="txt" data-act="tags">言葉を編集</button></div><div class="seg" id="tagsd"></div>
  <label class="up18">張り・痛み<button type="button" data-tab="menu/body" id="bsum" style="display:block;width:100%;text-align:left"></button></label>
- <label class="up14">メモ<textarea id="s-memo" placeholder="よかった感覚、次に試すことなど"></textarea></label>
+ <label class="up14">メモ<textarea id="s-memo" placeholder="よかった感覚、次に試すことなど"></textarea></label><button class="txt" data-act="memocue" id="memocue" hidden>メモの1文を「意識」に入れる</button>
  <div id="clr" class="danger"><button class="txt" data-act="clearday">この日の記録を全部消す</button></div></div>
  <div id="p-menu-table" hidden><div class="up12 row sp"><h2 class="m0">自主練のメニュー表</h2><button class="txt" data-menulist="own">一覧で見る</button></div><div data-help="table"></div><div class="row"><button class="go" data-act="paste">文章を貼り付けて作る</button><button data-new="sets">＋ 1つずつ作る</button></div><div class="up14" id="sets"></div>
  <div class="row sp up28"><h2 class="m0">メニュー一覧</h2><button data-new="drills">＋ 追加</button></div><div data-help="lib"></div><div id="lib"></div><button class="txt" data-act="restore" id="rst">消した最初のメニューを戻す</button></div>
@@ -181,6 +183,7 @@ addEventListener('load', () => {
  <div id="p-meet-day"><div class="row"><button class="go" data-new="meets">＋ 試合</button><button data-new="races">＋ レースの時刻</button></div><h2>これからの試合</h2><div data-help="meets"></div><div id="meets"></div><h2>当日の逆算</h2><div data-help="race"></div><div id="race"></div>
  <details class="fold"><summary>逆算の手順</summary><div id="steps"></div><button class="up12" data-act="step">＋ 手順</button></details></div>
  <div id="p-meet-list" hidden><div data-help="list"></div><div class="row"><button class="go" data-act="chk">＋ 持ち物</button><button id="h-re">チェックを全部外す</button></div><div class="up14" id="chk"></div></div>
+ <div id="p-meet-mark" hidden><div data-help="mark"></div><div class="row"><button class="go" data-newmark="block">＋ ブロック</button><button data-newmark="mark">＋ マーク</button></div><div class="up14" id="marklist"></div></div>
  <div id="p-meet-gear" hidden><div data-help="gear"></div><button class="go" data-new="gear">＋ シューズ</button><div class="up14" id="gears"></div></div>
 </div></div></section>
 
@@ -196,23 +199,23 @@ addEventListener('load', () => {
 <nav id="nav" aria-label="画面"></nav><button id="fab" aria-label="追加する" data-act="add">＋</button><div id="rn" role="dialog" aria-modal="true" aria-label="練習" hidden></div><dialog id="dlg" aria-labelledby="dlgt"></dialog><div id="tb" hidden><div class="in"><div class="tb1"><span id="tbl">レスト</span><b id="tbt"></b></div><div class="tb2"><button id="tbs">ストップ</button><button id="tbr">リセット</button><button id="tbp">+30秒</button><button id="tbx">中止</button></div></div></div><div id="toast" role="status" hidden></div>
 
 <!-- 役割ごとのファイル。上から順に読む -->
-<script defer src="base.js?v=7" data-part="base.js"></script>
-<script defer src="schema.js?v=7" data-part="schema.js"></script>
-<script defer src="texts.js?v=7" data-part="texts.js"></script>
-<script defer src="dialogs.js?v=7" data-part="dialogs.js"></script>
-<script defer src="records.js?v=7" data-part="records.js"></script>
-<script defer src="training.js?v=7" data-part="training.js"></script>
-<script defer src="condition.js?v=7" data-part="condition.js"></script>
-<script defer src="timer.js?v=7" data-part="timer.js"></script>
-<script defer src="video.js?v=7" data-part="video.js"></script>
-<script defer src="meet.js?v=7" data-part="meet.js"></script>
-<script defer src="club.js?v=7" data-part="club.js"></script>
-<script defer src="menulist.js?v=7" data-part="menulist.js"></script>
-<script defer src="weight.js?v=7" data-part="weight.js"></script>
-<script defer src="jog.js?v=7" data-part="jog.js"></script>
-<script defer src="look.js?v=7" data-part="look.js"></script>
-<script defer src="sheet.js?v=7" data-part="sheet.js"></script>
-<script defer src="app.js?v=7" data-part="app.js"></script>
+<script defer src="base.js?v=9" data-part="base.js"></script>
+<script defer src="schema.js?v=9" data-part="schema.js"></script>
+<script defer src="texts.js?v=9" data-part="texts.js"></script>
+<script defer src="dialogs.js?v=9" data-part="dialogs.js"></script>
+<script defer src="records.js?v=9" data-part="records.js"></script>
+<script defer src="training.js?v=9" data-part="training.js"></script>
+<script defer src="condition.js?v=9" data-part="condition.js"></script>
+<script defer src="timer.js?v=9" data-part="timer.js"></script>
+<script defer src="video.js?v=9" data-part="video.js"></script>
+<script defer src="meet.js?v=9" data-part="meet.js"></script>
+<script defer src="club.js?v=9" data-part="club.js"></script>
+<script defer src="menulist.js?v=9" data-part="menulist.js"></script>
+<script defer src="weight.js?v=9" data-part="weight.js"></script>
+<script defer src="jog.js?v=9" data-part="jog.js"></script>
+<script defer src="look.js?v=9" data-part="look.js"></script>
+<script defer src="sheet.js?v=9" data-part="sheet.js"></script>
+<script defer src="app.js?v=9" data-part="app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.error(e)));

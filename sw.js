@@ -5,6 +5,7 @@
 // ・ファイルを足したときだけ、下の FILES に名前を足す。中身の更新では、ここは変えなくてよい
 const APP = 'spnote-open-app-v1';
 const FONTS = 'spnote-open-fonts-v1';
+const CHECKED = 'last-check'; // 最後に更新を確かめた時刻
 const FILES = [
   './',
   'index.html',
@@ -46,6 +47,7 @@ self.addEventListener('install', e => {
       .then(async list => {
         const cache = await caches.open(APP);
         await Promise.all(list.map(([name, res]) => cache.put(name, res)));
+        await cache.put(CHECKED, new Response(String(Date.now())));
       })
       .then(() => self.skipWaiting()),
   );
@@ -73,7 +75,6 @@ function sameBytes(a, b) {
 }
 
 // 全部そろって読めたときだけ、まとめて入れ替える
-const CHECKED = 'last-check';
 const INTERVAL = 36e5;
 async function update(now) {
   const cache = await caches.open(APP);

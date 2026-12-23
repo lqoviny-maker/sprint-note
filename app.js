@@ -420,4 +420,4 @@ started = true;
 startTasks.forEach(fn => fn());
 showView('home');
 startApp();
-fileReady('app.js', '1.6');
+fileReady('app.js', '1.7');

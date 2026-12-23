@@ -428,7 +428,9 @@ Object.assign(ACTIONS, {
     const d = clubDay,
       items = parseMenu(clubRunText(clubOf(d), shownPart())).flatMap(x => x.items);
     if (!items.length) return showToast('メニューを1行に1つずつ書いてください');
-    const now = sessionOf(d).items,
+    // 自主練に変えてあった種目も、ここから始めたらチーム練習に戻す
+    const saved = sessionOf(d).items,
+      now = saved.map(m => (m.from === 'club' ? asKind(m, true) : m)),
       mine = now.filter(m => m.src === 'club');
     // まだ始めていなければ、書き直した内容に入れ替える
     // 同じ種目は、直したレストなどをそのまま引き継ぐ
@@ -441,10 +443,10 @@ Object.assign(ACTIONS, {
         ],
       });
       if (!ok) return;
-    }
+    } else if (saved.some(m => m.from === 'club') && !(await updateSession(d, { items: now }))) return;
     currentDay = d;
     openWorkout('club');
   },
 });
 
-fileReady('club.js', '1.6');
+fileReady('club.js', '1.7');

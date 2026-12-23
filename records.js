@@ -23,6 +23,7 @@ const readLogs = new WeakMap();
 function logTimesOf(date) {
   const day = store.sessions[date],
     known = readLogs.get(day);
+  if (!day || typeof day !== 'object') return [];
   if (known) return known;
   const rows = sessionOf(date).items.flatMap((m, i) => {
     if (!m.times?.length) return [];
@@ -633,15 +634,18 @@ function raceCalcHtml() {
  <h3 class="up12">走ったら、すぐ計算</h3>
  <div class="g"><label>種目<select id="rc-d" data-racecalc="d">${(l.length ? l : ['100']).map(d => `<option value="${d}" ${d === raceCalc.d ? 'selected' : ''}>${d}m</option>`).join('')}</select></label>${field('t', 'タイム（秒）', '11.50')}${field('w', '風（m/s）', '+1.2')}${field('n', '歩数（任意）', '50')}</div>
  <div id="rc-o" aria-live="polite"></div>
- <div class="row up10"><button data-open="meet/list">持ち物</button><button data-open="meet/day">時刻の逆算</button></div></div>`;
+ ${markList().length ? `<h3 class="up18">足合わせ</h3>${markList().map(m => markHtml(m)).join('')}` : ''}
+ <div class="row up10"><button data-open="meet/mark">${markList().length ? '足合わせを直す' : '足合わせを書く'}</button><button data-open="meet/list">持ち物</button><button data-open="meet/day">時刻の逆算</button></div></div>`;
 }
 function drawRaceCalc() {
   const out = byId('rc-o');
-  if (!out) return;
+  if (!out) return void (byId('fab').hidden = currentView !== 'home');
   const t = parseNumber(raceCalc.t),
     w = parseNumber(raceCalc.w),
     n = parseNumber(raceCalc.n),
     d = +raceCalc.d;
+  // 結果の下の「この記録を残す」に、右下の＋が重ならないようにする
+  byId('fab').hidden = currentView !== 'home' || (t > 3 && t < 600);
   if (!(t > 3 && t < 600)) return setHtml(out, '<p class="s up8 m0">タイムを入れると、ここに結果が出ます。</p>');
   const best = bestRecord(
       listDocs('records').filter(x => x.dist === raceCalc.d && recordKind(x) === 'race'),
@@ -675,7 +679,7 @@ ACTIONS.raceresultnow = () => {
     meet: todayMeet()?.name || '',
     dist: raceCalc.d,
     time: parseNumber(raceCalc.t),
-    wind: isNaN(w) ? '' : w,
+    wind: raceCalc.w.trim() && !isNaN(w) ? w : '',
     memo: raceCalc.n.trim() ? raceCalc.n.trim() + '歩' : '',
   });
 };
@@ -712,6 +716,18 @@ byId('f-w').oninput = () => {
     ]) + (w > 2 ? '<p class="s">追い風が2.0m/sを超えるので、公認記録ではなく追い風参考です。</p>' : ''),
   );
 };
+/* 手動計時を電動計時の目安に直す。足す秒数は距離の選択肢の値（100m・200mは0.24、400mは0.14） */
+byId('f-h').oninput = () => {
+  const t = parseNumber(byId('h-t').value),
+    add = +byId('h-d').value;
+  setHtml(
+    byId('h-o'),
+    t > 8 && t < 200
+      ? figuresHtml([['電動なら 約', (t + add).toFixed(2), '秒']]) +
+          `<p class="s">手動のタイムに${add}秒を足した目安です。動き出しに合わせて押した練習のタイムは、大会との差がもっと大きくなります。</p>`
+      : '',
+  );
+};
 document.querySelectorAll('#v-calc form').forEach(f => (f.onsubmit = e => e.preventDefault()));
 addView('rec', {
   tabs: [
@@ -738,4 +754,4 @@ onSubmit('rqf', async () => {
   render();
 });
 
-fileReady('records.js', '1.6');
+fileReady('records.js', '1.7');

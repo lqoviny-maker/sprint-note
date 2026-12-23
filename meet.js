@@ -158,6 +158,43 @@ function drawGear() {
   );
 }
 
+/* ---- 足合わせ ---- */
+/* 1件の中身を、競技場でそのまま見られる短い文にする */
+const markText = m =>
+  (m.kind === 'mark'
+    ? [m.feet, m.who]
+    : [m.front && '前 ' + m.front, m.back && '後ろ ' + m.back, m.angle && '角度 ' + m.angle]
+  )
+    .filter(Boolean)
+    .join('　');
+const markList = () =>
+  listDocs('marks').sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name, 'ja', { numeric: true }));
+const markHtml = (m, buttons = '') =>
+  `<div class="item"><div class="row sp"><h3>${escapeHtml(m.name)}</h3>${buttons}</div>${markText(m) ? `<p class="markpos">${escapeHtml(markText(m))}</p>` : ''}${m.memo ? `<p class="s m0 prewrap">${escapeHtml(m.memo)}</p>` : ''}</div>`;
+function drawMarks() {
+  const l = markList(),
+    group = (kind, title) => {
+      const q = l.filter(m => m.kind === kind);
+      return q.length
+        ? `<h2>${title}</h2>` +
+            q
+              .map(m =>
+                markHtml(
+                  m,
+                  `<span class="nw"><button class="txt" data-edit="marks/${m.id}">編集</button><button class="txt" data-remove="marks/${m.id}">削除</button></span>`,
+                ),
+              )
+              .join('')
+        : '';
+    };
+  setHtml(
+    byId('marklist'),
+    group('block', 'スタートブロック') + group('mark', 'リレー・助走のマーク') ||
+      '<p class="empty">ブロックの足の位置や、リレーのマークを残しておくと、大会の日に「今日」の画面でも見られます。</p>',
+  );
+}
+onClick('newmark', kind => openEditor('marks', null, { kind }));
+
 addView('meet', {
   tabs: [
     [
@@ -169,6 +206,7 @@ addView('meet', {
       },
     ],
     ['list', '持ち物', drawChecklist],
+    ['mark', '足合わせ', drawMarks],
     ['gear', 'スパイク', drawGear],
   ],
 });
@@ -197,4 +235,4 @@ onChange('check', (i, el) =>
   saveChecklist(checklist().map((x, k) => (k == i ? { ...x, d: el.checked } : x))),
 );
 
-fileReady('meet.js', '1.6');
+fileReady('meet.js', '1.7');

@@ -56,9 +56,13 @@ const dayKind = d => {
   const n = s.items.filter(isTeamItem).length;
   return !n ? 'own' : n === s.items.length ? 'team' : 'both';
 };
+/* 「チーム練習」の画面から来た種目は、自主練に変えても出どころ（from）を残す。
+ * 戻したときに元どおりになり、週の一覧に二重に出ない */
 const asKind = (m, team) => {
-  const { src, team: _, ...rest } = m;
-  return { ...rest, ...(src && (team || src !== 'club') && { src }), ...(team && src !== 'club' && { team: true }) };
+  const { src, team: _, from, ...rest } = m,
+    fromClub = src === 'club' || from === 'club';
+  if (fromClub) return team ? { ...rest, src: 'club' } : { ...rest, from: 'club' };
+  return { ...rest, ...(src && { src }), ...(team && { team: true }) };
 };
 /* 足す種目を、その日と同じほうにそろえる */
 const sameKind = (d, items) =>
@@ -173,6 +177,7 @@ function drawMenu() {
   ].forEach(([i, v]) => {
     if (A !== byId(i)) byId(i).value = v;
   });
+  showMemoCue();
   // 「記録」に入れたこの日のタイムも、ここで見えるようにする
   const today = listDocs('records').filter(r => r.date === currentDay);
   setHtml(
@@ -307,6 +312,20 @@ onStart(() =>
   ),
 );
 byId('s-hard').onchange = e => updateSession(currentDay, { hard: +e.target.value || null });
+/* メモを1文ずつに分ける。1文ならそのまま、いくつかあれば選んで「意識」に入れる */
+const memoLines = () =>
+  byId('s-memo')
+    .value.split(/[\n。]+/)
+    .map(x => x.trim())
+    .filter(Boolean);
+const showMemoCue = () => (byId('memocue').hidden = !memoLines().length);
+byId('s-memo').addEventListener('input', showMemoCue);
+ACTIONS.memocue = () => {
+  const l = memoLines(),
+    add = x => addCue(x.slice(0, 60));
+  if (l.length < 2) return l[0] && add(l[0]);
+  openOptions('どれを意識しますか', l.map(x => ({ t: x, f: () => add(x) })));
+};
 byId('s-memo').onchange = e =>
   updateSession(currentDay, { memo: e.target.value }).then(k => k && showToast('振り返りを保存しました'));
 setHtml(
@@ -607,4 +626,4 @@ onChange('menucheck', (i, el) =>
   }),
 );
 
-fileReady('training.js', '1.6');
+fileReady('training.js', '1.7');

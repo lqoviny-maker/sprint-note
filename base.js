@@ -40,6 +40,7 @@ const store = {
   meets: {},
   races: {},
   gear: {},
+  marks: {},
   check: {},
   sets: {},
   notes: {},
@@ -366,4 +367,4 @@ const onStart = fn => startTasks.push(fn);
 const ACTIONS = {};
 onClick('act', (name, b) => ACTIONS[name](b));
 
-fileReady('base.js', '1.6');
+fileReady('base.js', '1.7');

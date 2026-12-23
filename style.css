@@ -35,21 +35,6 @@
   --gold: #b99cff;
   --num: "Saira Semi Condensed", "Arial Narrow", sans-serif;
   --body: "Hiragino Sans", "Noto Sans JP", sans-serif;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --bg: #131316;
-    --ink: #f3f4f6;
-    --sub: #b0b1b8;
-    --line: #38383d;
-    --edge: #808188;
-    --soft: #2a2a2f;
-    --act: #b79bf5;
-    --onact: #111;
-  }
-}
-:root {
   /* 左右の余白 */
   --gut: max(5vw, 16px);
   /* 画面の一番上の、時計や電池が出る部分の高さ */
@@ -65,6 +50,19 @@
   --r: 14px;
   --br: 8px;
   --ns: normal;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #131316;
+    --ink: #f3f4f6;
+    --sub: #b0b1b8;
+    --line: #38383d;
+    --edge: #808188;
+    --soft: #2a2a2f;
+    --act: #b79bf5;
+    --onact: #111;
+  }
 }
 /* ==================== 2. 土台：文字、入力欄、ボタンなど、要素そのもの ==================== */
 body {
@@ -533,6 +531,23 @@ body::before {
   padding: 14px 16px;
   border: 2px solid var(--act);
   border-radius: var(--r);
+}
+/* 大会当日の枠の中では、枠を重ねない */
+#raceday .tip {
+  margin-block: 10px 0;
+  border: 0;
+  background: var(--soft);
+}
+#raceday .tip button:not(.txt) {
+  background: var(--bg);
+}
+.readnow {
+  margin: 10px 0 0 !important;
+}
+.markpos {
+  margin: 2px 0 0;
+  font-size: 19px;
+  font-weight: 700;
 }
 .tip ol {
   margin: 8px 0 12px;
@@ -2187,6 +2202,7 @@ label :is(input, select, textarea) {
   nav,
   dialog,
   #fab,
+  #vm,
   #tb,
   #toast,
   #rn,

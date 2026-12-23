@@ -195,6 +195,8 @@ const EDITORS = {
       );
       setCurrentEvent(o.dist);
       activeTabs.rec = o.meet ? 'race' : 'me';
+      // 大会当日の計算から残したら、次のレースのために欄を空にする
+      if (o.meet && o.time === parseNumber(raceCalc.t)) Object.assign(raceCalc, { t: '', w: '', n: '' });
       return b && isLegalWind(o) && isBetter(o, b)
         ? (o.meet ? '大会' : '練習') + 'ベスト更新。' + Math.abs(b.time - o.time).toFixed(2) + eventUnit(o.dist)
         : '保存しました';
@@ -268,6 +270,27 @@ const EDITORS = {
         requireField(v, 'from', '使い始め') || { ...v, limit: l > 0 ? l : null }
       );
     },
+  },
+  marks: {
+    t: '足合わせ',
+    name: b => (b.kind === 'mark' ? 'マーク' : 'スタートブロック'),
+    f: b =>
+      b.kind === 'mark'
+        ? [
+            ['name', '名前', 'text', '4×100mR 2走'],
+            ['feet', 'マークまで', 'text', '22足長'],
+            ['who', '相手・起点', 'text', '1走は田中。ゾーンの入口から'],
+            ['memo', 'メモ', 'area', '向かい風なら1足短く、など'],
+          ]
+        : [
+            ['name', '名前', 'text', '100m'],
+            ['front', '前足（線から）', '', '2足長'],
+            ['back', '後ろ足（線から）', '', '3足長'],
+            ['angle', 'ペダルの角度', '', '前45° 後ろ55°'],
+            ['memo', 'メモ', 'area', '左足が前。手幅は肩幅、など'],
+          ],
+    d: () => ({ kind: 'block' }),
+    n: v => requireField(v, 'name', '名前') || (v.front || v.back || v.feet || v.angle || v.memo ? v : '位置かメモを入れてください'),
   },
   drills: {
     t: 'メニュー',
@@ -468,6 +491,16 @@ function openItemEditor(w, i) {
     },
     i != null && (() => wr((isS ? sessionOf(d).items : store.sets[w].items).filter((_, k) => k !== i))),
   );
+  // 書いた内容を、本数やレストとしてどう読み取るか。始める前にずれに気づけるようにする
+  const detail = byId('d-f1'),
+    note = document.createElement('p');
+  note.className = 's readnow';
+  note.dataset.readnow = '';
+  detail.after(note);
+  const show = () =>
+    (note.textContent = detail.value.trim() ? '読み取り：' + readingText({ ...o, detail: detail.value }) : '');
+  detail.addEventListener('input', show);
+  show();
 }
 /* レストだけを直す画面。間のレストは1つずつ、セット間とは別に決められる */
 function openRestEditor(where, i) {
@@ -1070,4 +1103,4 @@ onClick('itemremove', v => {
   );
 });
 
-fileReady('dialogs.js', '1.6');
+fileReady('dialogs.js', '1.7');

@@ -54,6 +54,7 @@ const asNumberMap = v =>
     : undefined;
 const asNumberList = v => (Array.isArray(v) ? v.map(asPositive).filter(Boolean) : undefined);
 const asCountList = v => (Array.isArray(v) ? v.map(asNumber).filter(x => x >= 0) : undefined);
+const asFlag = v => (typeof v === 'boolean' ? v : undefined);
 const asMenuItems = v =>
   Array.isArray(v)
     ? v
@@ -62,6 +63,8 @@ const asMenuItems = v =>
           ...m,
           name: asText(m.name),
           detail: asText(m.detail) ?? '',
+          // チーム練習の印
+          ...(m.team !== undefined && { team: m.team === true }),
           ...(m.times !== undefined && { times: asNumberList(m.times) ?? [] }),
           // 組の練習：中身の距離、間のレスト、タイムがどの距離か
           ...(m.parts !== undefined && { parts: asNumberList(m.parts) ?? [] }),
@@ -107,6 +110,7 @@ const SCHEMA = {
       cond: [asText, ''],
       hard: [asPositive, null],
       sleep: [asNumber, null],
+      team: [asFlag, false],
     },
   },
   club: {
@@ -163,6 +167,19 @@ const SCHEMA = {
       pin: [asText, ''],
       memo: [asText, ''],
       limit: [asPositive, null],
+    },
+  },
+  // 足合わせ：スタートブロック（front, back, angle）と、リレーや助走のマーク（feet, who）
+  marks: {
+    need: { name: asText },
+    rest: {
+      kind: [asText, 'block'],
+      front: [asText, ''],
+      back: [asText, ''],
+      angle: [asText, ''],
+      feet: [asText, ''],
+      who: [asText, ''],
+      memo: [asText, ''],
     },
   },
   sets: { need: { name: asText }, rest: { items: [asMenuItems, []], wd: [asText, ''], memo: [asText, ''] } },
@@ -231,4 +248,4 @@ function migrateData(data, version) {
   return data;
 }
 
-fileReady('schema.js', '1.6');
+fileReady('schema.js', '1.7');

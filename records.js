@@ -4,7 +4,11 @@
  */
 /* ---- 記録 ---- */
 const ensureValidEvent = () => {
-  if (!eventList().includes(currentEvent) && !listDocs('records').some(r => r.dist === currentEvent))
+  if (
+    !eventList().includes(currentEvent) &&
+    !listDocs('records').some(r => r.dist === currentEvent) &&
+    !logDistances().includes(currentEvent)
+  )
     currentEvent = eventList()[0];
 };
 /* 記録は「練習」と「大会」に分ける。kind がない古い記録は、大会名があれば大会とみなす */
@@ -12,8 +16,43 @@ const recordKind = r => r.kind || (r.meet ? 'race' : 'practice');
 const KIND_NAMES = { practice: '練習', race: '大会' };
 const shownKind = () => (activeTabs.rec === 'race' ? 'race' : 'practice');
 const recordFilter = { gear: '', sky: '', how: '', wind: '' };
+/* 日誌に入れたタイムも、「記録」から見られるようにする。
+ * 助走つきの30mと、止まった所からの30mは比べられないので、混ぜずにメニューの名前ごとに分ける */
+const logTimes = () =>
+  Object.keys(store.sessions).flatMap(date =>
+    sessionOf(date).items.flatMap((m, i) => {
+      if (!m.times?.length) return [];
+      const e = effectiveSets(m),
+        tp = isCombo(e) && timeParts(m);
+      return m.times.map((time, k) => ({
+        id: `log-${date}-${i}-${k}`,
+        date,
+        time,
+        dist: String(tp ? e.parts[tp[k]] : isCombo(e) ? '' : metresPerRep(m) || ''),
+        menu: m.name,
+        memo: m.name,
+        how: '手動',
+        at: i * 100 + k,
+      }));
+    }),
+  );
+const logDistances = () => [...new Set(logTimes().map(r => r.dist))].filter(isRunEvent);
+let recordMenu = ''; // '' は「記録」に入れたタイム。それ以外は日誌のメニューの名前
+const logMenus = () => [...new Set(logTimes().filter(r => r.dist === currentEvent).map(r => r.menu))];
+/* 今見ているひとまとまり */
+const shownRecords = () =>
+  shownKind() === 'practice' && recordMenu
+    ? logTimes()
+        .filter(r => r.dist === currentEvent && r.menu === recordMenu)
+        .sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at)
+    : currentRecords(shownKind());
+onClick('recordmenu', x => {
+  recordMenu = x;
+  selectedRecordId = null;
+  render();
+});
 const filteredRecords = () =>
-  currentRecords(shownKind()).filter(
+  shownRecords().filter(
     r =>
       (!recordFilter.gear || r.gear === recordFilter.gear) &&
       (!recordFilter.sky || r.sky === recordFilter.sky) &&
@@ -76,7 +115,7 @@ function drawSegments(l) {
   );
 }
 function drawFilter() {
-  const all = currentRecords(shownKind()),
+  const all = shownRecords(),
     values = k => [...new Set([...all.map(r => r[k]).filter(Boolean), ...(recordFilter[k] ? [recordFilter[k]] : [])])],
     used = Object.values(recordFilter).filter(Boolean),
     shown = [
@@ -180,6 +219,7 @@ async function addQuickRecords(txt, date, memo) {
   const l = currentRecords('practice'),
     b = bestRecord(l),
     how = l.at(-1)?.how || '手動';
+  recordMenu = ''; // 入れた記録が見えるようにする
   let k = true,
     q = null;
   for (const [i, t] of v.entries()) {
@@ -208,7 +248,9 @@ async function addQuickRecords(txt, date, memo) {
 const raceText = r => [r.round, r.rank && r.rank + (/^\d+$/.test(r.rank) ? '位' : '')].filter(Boolean).join('　');
 const windText = r => (r.wind != null ? '風 ' + (r.wind > 0 ? '+' : '') + r.wind.toFixed(1) : '');
 const recordRowHtml = (r, best) =>
-  `<div class="item"><div class="row"><span class="t">${r.time.toFixed(2)}</span><span class="s">${formatDate(r.date)}${r.id === best?.id ? '　<b class="best">自己ベスト</b>' : ''}</span><span class="nw" style="margin-left:auto"><button class="txt" data-edit="records/${r.id}">編集</button><button class="txt" data-remove="records/${r.id}">削除</button></span></div>${
+  r.menu
+    ? `<div class="item row"><span class="t">${r.time.toFixed(2)}</span><span class="s">${formatDate(r.date)}${r.id === best?.id ? '　<b class="best">ベスト</b>' : ''}</span><span class="nw" style="margin-left:auto"><button class="txt" data-day="${r.date}">日誌を開く</button></span></div>`
+    : `<div class="item"><div class="row"><span class="t">${r.time.toFixed(2)}</span><span class="s">${formatDate(r.date)}${r.id === best?.id ? '　<b class="best">自己ベスト</b>' : ''}</span><span class="nw" style="margin-left:auto"><button class="txt" data-edit="records/${r.id}">編集</button><button class="txt" data-remove="records/${r.id}">削除</button></span></div>${
     [r.meet && `<b>${escapeHtml(r.meet)}</b>`, escapeHtml(raceText(r)), escapeHtml(r.memo)].filter(Boolean).join('　')
   }<span class="s block">${escapeHtml([windText(r), isLegalWind(r) ? '' : '追い風参考', recordDetails(r)].filter(Boolean).join('　'))}</span></div>`;
 /* 試合の日を過ぎたのに、まだ結果が入っていないもの */
@@ -234,9 +276,25 @@ onClick('raceresult', id => {
 ACTIONS.addrace = () => addRace();
 ACTIONS.addpractice = () => openEditor('records', null, { kind: 'practice' });
 function drawRecords() {
+  const practice = shownKind() === 'practice',
+    menus = practice ? logMenus() : [];
+  if (!menus.includes(recordMenu)) recordMenu = '';
+  // 「記録」には何もなく、日誌にだけあるときは、日誌のタイムを出す
+  if (menus.length && !recordMenu && !currentRecords('practice').length) recordMenu = menus[0];
+  setHtml(
+    byId('recmenu'),
+    menus.length
+      ? [['', 'タイム'], ...menus.map(x => [x, x + '（日誌）'])]
+          .map(
+            ([k, t]) =>
+              `<button data-recordmenu="${escapeHtml(k)}" aria-pressed="${k === recordMenu}">${escapeHtml(t)}</button>`,
+          )
+          .join('')
+      : '',
+  );
   setHtml(
     byId('dist'),
-    eventList()
+    [...new Set([...eventList(), ...(practice ? logDistances() : [])])]
       .map(
         d =>
           `<button data-event="${d}" aria-pressed="${d === currentEvent}">${escapeHtml(eventName(d))}</button>`,
@@ -246,10 +304,10 @@ function drawRecords() {
   byId('rqt').placeholder = isRunEvent(currentEvent) ? '11.50' : eventUnit(currentEvent) || '数値';
   setHtml(byId('raceask'), askResultHtml());
   const kind = shownKind(),
-    all = currentRecords(kind),
+    all = shownRecords(),
     l = filteredRecords(),
     b = bestRecord(l),
-    g = currentGoal(),
+    g = recordMenu && practice ? null : currentGoal(),
     legal = l.filter(isLegalWind),
     name = escapeHtml(eventName(currentEvent));
   drawSegments(l);
@@ -259,7 +317,7 @@ function drawRecords() {
   setHtml(
     byId('head'),
     b
-      ? `<div class="s">${name}の${KIND_NAMES[kind]}ベスト</div><div class="big">${b.time.toFixed(2)}</div>${
+      ? `<div class="s">${practice && recordMenu ? escapeHtml(recordMenu) + '　' + name : name + 'の' + KIND_NAMES[kind]}ベスト</div><div class="big">${b.time.toFixed(2)}</div>${
           legal.length > 1 && b.id !== legal[0].id
             ? `<p class="s m0">最初の記録から ${b.time > legal[0].time ? '+' : '−'}${Math.abs(b.time - legal[0].time).toFixed(2)}${eventUnit(currentEvent)}</p>`
             : ''
@@ -332,7 +390,7 @@ function drawChart(l, b, g) {
   setHtml(s, o);
   s._p = P;
   s._l = D;
-  const key = currentEvent + shownKind() + n;
+  const key = currentEvent + shownKind() + recordMenu + n;
   if (cw._k !== key) {
     cw._k = key;
     cw.scrollLeft = W;
@@ -345,7 +403,7 @@ function drawChart(l, b, g) {
 }
 const pickChartPoint = e => {
   const s = byId('chart');
-  if (!s._p || !currentRecords().length) return;
+  if (!s._p) return;
   const X = e.clientX - s.getBoundingClientRect().left;
   let m = 0;
   s._p.forEach((p, i) => {
@@ -357,7 +415,8 @@ const pickChartPoint = e => {
     drawChart(l, bestRecord(l), currentGoal());
   }
 };
-byId('chart').addEventListener('pointerdown', pickChartPoint);
+/* 横になぞるスクロールとぶつからないように、指を離したとき（押しただけのとき）に選ぶ */
+byId('chart').addEventListener('click', pickChartPoint);
 byId('chart').addEventListener('pointermove', e => e.pointerType === 'mouse' && pickChartPoint(e));
 const chartResizeObserver = new ResizeObserver(() => {
   const l = filteredRecords();
@@ -507,7 +566,7 @@ function drawVolume() {
  <div class="lg">${series.map(c => `<span><i style="background:${c[1]}"></i>${c[0]}</span>`).join('')}</div><svg viewBox="0 0 350 262" style="width:100%;display:block;margin-top:10px" role="img" aria-label="週ごとの走った距離の線グラフと、調子、張り"><line x1="44" x2="350" y1="170" y2="170" stroke="var(--line)"/>${series
    .map(
      ([k, color], n) =>
-       `<path d="M${W.map((w, i) => X(i) + ' ' + Y(w[k]).toFixed(1)).join('L')}" fill="none" stroke="${color}" stroke-width="${n ? 2 : 3}" stroke-linejoin="round" stroke-linecap="round"/>${W.map((w, i) => `<circle cx="${X(i)}" cy="${Y(w[k]).toFixed(1)}" r="${n ? 3 : 4.5}" fill="${color}"/>${!n && w[k] ? `<text x="${X(i)}" y="${(Y(w[k]) - 10).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${w[k]}</text>` : ''}`).join('')}`,
+       `<path d="M${W.map((w, i) => X(i) + ' ' + Y(w[k]).toFixed(1)).join('L')}" fill="none" stroke="${color}" stroke-width="${n ? 2 : 3}" stroke-linejoin="round" stroke-linecap="round"/>${W.map((w, i) => `<circle cx="${X(i)}" cy="${Y(w[k]).toFixed(1)}" r="${n ? 3 : 4.5}" fill="${color}"/>${!n && w[k] ? `<text x="${X(i)}" y="${(Y(w[k]) - 10).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${w[k] >= 1000 ? (w[k] / 1000).toFixed(1) + 'k' : w[k]}</text>` : ''}`).join('')}`,
    )
    .join('')}${W.map((w, i) =>
    [
@@ -565,7 +624,7 @@ byId('f-w').oninput = () => {
 document.querySelectorAll('#v-calc form').forEach(f => (f.onsubmit = e => e.preventDefault()));
 addView('rec', {
   tabs: [
-    ['me', '練習', drawRecords],
+    ['me', '練習タイム', drawRecords],
     ['race', '大会', drawRecords],
   ],
 });
@@ -588,4 +647,4 @@ onSubmit('rqf', async () => {
   render();
 });
 
-fileReady('records.js', '1.2');
+fileReady('records.js', '1.4');

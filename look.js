@@ -69,6 +69,7 @@ const clearFill = (c, on) => {
   return x;
 };
 const level = (list, x) => list[+x] || list[0];
+const darkScheme = matchMedia('(prefers-color-scheme: dark)');
 function lookVariables(c) {
   const glass = level(GLASS_LEVELS, c.glass),
     isGlass = glass.pane < 1,
@@ -114,12 +115,14 @@ function lookVariables(c) {
         bg,
         ink,
         sub,
+        // 入力欄の枠：背景との差を3倍以上にして、屋外でも見つけられるようにする
+        edge: fitContrast(mixColor(ink, bg, 0.5), worst, 3.2),
         line: isGlass ? rgba(mixColor(ink, fill, 0.35), 0.18) : mixColor(ink, bg, 0.82),
         soft: isGlass
           ? rgba(dark ? '#ffffff' : mixColor('#ffffff', track, 0.12), dark ? 0.09 : glass.pane * 0.9)
           : dark
-            ? mixColor(bg, '#ffffff', 0.07)
-            : mixColor(bg, ink, 0.06),
+            ? mixColor(bg, '#ffffff', 0.12)
+            : mixColor(bg, ink, 0.1),
         act,
         onact: readableOn(act),
         fill,
@@ -149,7 +152,9 @@ function lookVariables(c) {
     o = {},
     R = RADIUS_CHOICES[c.r] || RADIUS_CHOICES[1],
     fam = (f, x) => (f in FONT_QUERY ? `"${f}",` : '') + x;
-  for (const k in P[0]) o['--' + k] = P[1] ? `light-dark(${P[0][k]},${P[1][k]})` : P[0][k];
+  // 明るい・暗いの2組があるときは、端末の設定に合うほうを使う
+  const use = P[1] && darkScheme.matches ? P[1] : P[0];
+  for (const k in use) o['--' + k] = use[k];
   Object.assign(o, {
     '--page': isGlass ? 'linear-gradient(165deg,var(--g1),var(--g2) 48%,var(--g3))' : 'none',
     '--blur': isGlass ? 'blur(18px) saturate(1.4)' : 'none',
@@ -160,7 +165,7 @@ function lookVariables(c) {
     '--r': R[0] + 'px',
     '--br': R[1] + 'px',
     '--ns': c.ital ? 'italic' : 'normal',
-    'color-scheme': P[1] ? '' : readableOn(B[0]) === '#ffffff' ? 'dark' : 'light',
+    'color-scheme': readableOn(use.bg) === '#ffffff' ? 'dark' : 'light',
   });
   return o;
 }
@@ -191,6 +196,10 @@ const lookColors = c => ({
   bg: { white: '#ffffff', black: '#101114', free: c.bgc }[c.bg] || '#ffffff',
   fill: c.act,
 });
+darkScheme.addEventListener('change', () => {
+  appliedLookKey = '';
+  applyLook(currentLook);
+});
 function drawSettings() {
   const J = JSON.stringify(store).length;
   byId('dsize').textContent =
@@ -210,6 +219,15 @@ function drawSettings() {
     }).join(''),
   );
   setHtml(
+    byId('sunset'),
+    [
+      ['', 'ふつう'],
+      ['1', '屋外表示'],
+    ]
+      .map(x => `<button data-sun="${x[0]}" aria-pressed="${!!store.settings.main?.sun === !!x[0]}">${x[1]}</button>`)
+      .join(''),
+  );
+  setHtml(
     byId('hset'),
     [
       ['on', '表示する'],
@@ -224,10 +242,10 @@ onClick('lookuse', k => {
   applyLook(k);
   saveSettings({ look: k });
 });
+onClick('sun', x => saveSettings({ sun: !!x }));
 /* 隠しても、記録した中身は消えない */
 onChange('feature', (k, el) => {
-  const off = (store.settings.main?.off || []).filter(x => x !== k);
-  saveSettings({ off: el.checked ? off : [...off, k] });
+  saveSettings({ feat: { ...store.settings.main?.feat, [k]: el.checked } });
 });
 
-fileReady('look.js', '1.2');
+fileReady('look.js', '1.4');

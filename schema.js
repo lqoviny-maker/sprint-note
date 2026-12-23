@@ -151,7 +151,7 @@ const SCHEMA = {
   measures: { need: { date: asDate }, rest: { memo: [asText, ''] } },
   stills: {
     need: { date: asDate, img: asText },
-    rest: { phase: [asText, ''], memo: [asText, ''], at: [asNumber, 0] },
+    rest: { phase: [asText, ''], memo: [asText, ''], clip: [asText, ''], t: [asNumber, 0], at: [asNumber, 0] },
   },
   meets: { need: { name: asText, date: asDate }, rest: { dist: [asText, ''], memo: [asText, ''] } },
   races: { need: { name: asText, date: asDate, time: asTime }, rest: { call: [asNumber, 20] } },
@@ -174,6 +174,7 @@ const SCHEMA = {
       tags: [asTextList],
       care: [asTextList],
       off: [asTextList],
+      feat: [asObject],
       clubGroups: [asTextList],
       liftNames: [asTextList],
       reasons: [asTextList],
@@ -229,4 +230,4 @@ function migrateData(data, version) {
   return data;
 }
 
-fileReady('schema.js', '1.2');
+fileReady('schema.js', '1.4');

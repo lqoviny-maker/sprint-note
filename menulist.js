@@ -150,4 +150,4 @@ ACTIONS.listprint = () => {
   showView('view');
 };
 
-fileReady('menulist.js', '1.2');
+fileReady('menulist.js', '1.4');

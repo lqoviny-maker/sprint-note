@@ -21,8 +21,14 @@ const formatDate = s => {
   return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate();
 };
 const parseNumber = s => parseFloat(String(s).normalize('NFKC').replace('−', '-').replace(',', '.'));
-/* 使わない機能は、設定で隠せる（settings の off） */
-const isFeatureOn = k => !(store.settings.main?.off || []).includes(k);
+/* 使う人だけが出す機能。設定で選ぶまでは、中身を記録してある人にだけ出す */
+const OPTIONAL_FEATURES = { club: ['club', 'clubslots'], lift: ['lifts'], jog: ['runs'] };
+const isFeatureOn = k => {
+  if (!OPTIONAL_FEATURES[k]) return true;
+  const { feat, off } = store.settings.main || {};
+  if (off?.includes(k)) return feat?.[k] ?? false;
+  return feat?.[k] ?? OPTIONAL_FEATURES[k].some(c => Object.keys(store[c]).length > 0);
+};
 /* ---- 保存 ---- */
 const store = {
   records: {},
@@ -331,7 +337,7 @@ document.addEventListener('click', e => {
   if (!b) return;
   const name = Object.keys(b.dataset).find(k => clickHandlers[k]);
   if (name) clickHandlers[name](b.dataset[name], b);
-  else if (Object.keys(b.dataset).length && b.isConnected && !b.closest('dialog, #rn'))
+  else if (Object.keys(b.dataset).length && b.isConnected && !b.closest('dialog, #rn, #vm'))
     logError('ボタン', Error('受け手がないボタン：' + Object.keys(b.dataset).join(',')));
 });
 document.addEventListener('change', e => {
@@ -360,4 +366,4 @@ const onStart = fn => startTasks.push(fn);
 const ACTIONS = {};
 onClick('act', (name, b) => ACTIONS[name](b));
 
-fileReady('base.js', '1.2');
+fileReady('base.js', '1.4');

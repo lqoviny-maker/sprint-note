@@ -288,7 +288,7 @@ function liftHomeHtml() {
 /* ---- 操作 ---- */
 addView('weight', {
   tabs: [
-    ['day', '記録', drawLiftDay],
+    ['day', 'この日', drawLiftDay],
     ['graph', '推移', drawLiftGraph],
     ['names', '種目', drawLiftNames],
   ],
@@ -519,4 +519,4 @@ onClick('liftrename', old =>
   }),
 );
 
-fileReady('weight.js', '1.2');
+fileReady('weight.js', '1.4');

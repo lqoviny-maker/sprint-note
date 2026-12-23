@@ -593,6 +593,7 @@ Object.assign(ACTIONS, {
           openMenuPicker('s');
         },
       },
+      { h: 'ほかに残すもの' },
       ...(isFeatureOn('club')
         ? [{ t: 'チーム練習', s: 'メニュー、キツさ、振り返り、反省点', f: () => openClubDay(todayISO()) }]
         : []),
@@ -925,7 +926,7 @@ ACTIONS.exp = () => {
       t: 'ファイルに保存',
       f: () => saveFile(new File([mk(o)], `sprint-note-${todayISO()}.json`, { type: 'application/json' })),
     },
-    () => saveSettings({ bk: todayISO() }),
+    () => saveSettings({ bk: todayISO(), bkN: countRecords() }),
   );
 };
 ACTIONS.errs = () => {
@@ -943,13 +944,20 @@ ACTIONS.errs = () => {
     l.map(x => `${x.t} [${x.where}] ${x.m}`).join('\n') || 'なし',
   );
 };
+/* 記録・日誌・計測・気づきの件数 */
+const countRecords = () =>
+  ['records', 'sessions', 'measures', 'stills', 'club', 'lifts', 'runs', 'notes'].reduce(
+    (n, c) => n + Object.keys(store[c]).length,
+    0,
+  );
 /* しばらく書き出していないときに控えめに知らせる */
 function drawBackupReminder() {
   const m = store.settings.main || {},
     T = todayISO(),
     D = [...listDocs('records').map(r => r.date), ...Object.keys(store.sessions)].filter(d => d <= T).sort(),
     lim_ = m.bk ? dayAgo(30) : dayAgo(14),
-    due = D.length && (m.bk || D[0]) <= lim_ && (!m.bkS || m.bkS <= T);
+    fresh = countRecords() - (m.bkN || 0), // 前の書き出しから増えた件数
+    due = D.length && ((m.bk || D[0]) <= lim_ || fresh >= 20) && (!m.bkS || m.bkS <= T);
   setHtml(
     byId('bkup'),
     due
@@ -1047,4 +1055,4 @@ onClick('itemremove', v => {
   );
 });
 
-fileReady('dialogs.js', '1.2');
+fileReady('dialogs.js', '1.4');

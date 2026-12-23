@@ -401,6 +401,7 @@ function renderPaper(pdfMode) {
         x.beginPath();
         x.arc(X, Y, v.p ? 13 : 9, 0, 7);
         x.fill();
+        if (!showsLabel(b.v, i)) return;
         x.fillStyle = '#17191d';
         F(21, 1);
         x.fillText(v.l, X, bt - q - 28);
@@ -541,6 +542,9 @@ async function exportSheet(k) {
 }
 ACTIONS.toimg = () => exportSheet('img');
 ACTIONS.topdf = () => exportSheet('pdf');
+/* 文字のまま印刷する。ホーム画面から開いたiPhoneでは印刷の画面が出ないので、ボタンを隠す */
+ACTIONS.printpage = () => window.print();
+byId('prn').hidden = !!navigator.standalone;
 
 addView('view', {
   tabs: [
@@ -557,4 +561,4 @@ onClick('sheetperiod', p => {
   drawView();
 });
 
-fileReady('sheet.js', '1.2');
+fileReady('sheet.js', '1.4');

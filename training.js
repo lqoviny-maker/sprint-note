@@ -101,7 +101,7 @@ function drawMenu() {
       ? s.items
           .map(
             (m, i) =>
-              `<div class="item" data-id="${currentDay}/${i}"><div class="row sp"><label class="chk grow200"><input type="checkbox" data-menucheck="${i}" ${m.done ? 'checked' : ''}><span class="${m.done ? 'done' : ''} m0">${m.src === 'club' ? '<span class="tag club">チーム練習</span> ' : ''}<b>${escapeHtml(m.name)}</b><br>${escapeHtml(m.detail)}</span></label><span class="nw"><button class="txt" data-itemedit="s/${i}">編集</button><button class="txt" data-itemremove="s/${i}">削除</button></span></div>${m.memo ? `<p class="s">${escapeHtml(m.memo)}</p>` : ''}${
+              `<div class="item mitem" data-id="${currentDay}/${i}"><div class="row sp"><label class="chk grow200"><input type="checkbox" data-menucheck="${i}" ${m.done ? 'checked' : ''}><span class="${m.done ? 'done' : ''} m0">${m.src === 'club' ? '<span class="tag club">チーム練習</span> ' : ''}<b>${escapeHtml(m.name)}</b><br>${escapeHtml(m.detail)}</span></label><span class="nw"><button class="txt" data-itemedit="s/${i}">編集</button><button class="txt" data-itemremove="s/${i}">削除</button></span></div>${m.memo ? `<p class="s">${escapeHtml(m.memo)}</p>` : ''}${
                 m.times?.length
                   ? `${timeGroups(m)
                       .map(
@@ -122,6 +122,14 @@ function drawMenu() {
   ].forEach(([i, v]) => {
     if (A !== byId(i)) byId(i).value = v;
   });
+  // 「記録」に入れたこの日のタイムも、ここで見えるようにする
+  const today = listDocs('records').filter(r => r.date === currentDay);
+  setHtml(
+    byId('dayrecs'),
+    today.length
+      ? `<p class="up12 m0"><span class="s">この日の記録</span>　${today.map(r => `${escapeHtml(eventName(r.dist))} <b>${r.time.toFixed(2)}</b>${r.meet ? `（${escapeHtml(r.meet)}）` : ''}`).join('　')}</p>`
+      : '',
+  );
   setHtml(byId('condL'), conditionHtml(currentDay, s));
   byId('bsum').textContent = soreTexts(s).join('、') || 'なし';
   byId('clr').hidden = !store.sessions[currentDay];
@@ -174,6 +182,14 @@ const suggestedSetButtons = d =>
         `<button class="go up10" data-useset="${t.id}">${WEEKDAYS[t.wd]}曜の「${escapeHtml(t.name)}」を入れる</button>`,
     )
     .join('');
+/* 文章をどう読み取ったか。思っていたのと違うときに気づけるようにする */
+const readingText = m => {
+  const e = effectiveSets(m);
+  if (isCombo(e))
+    return `${e.parts.map((x, i) => x + 'm' + (i < e.gaps.length ? ` →（${formatDuration(e.gaps[i])}）→ ` : '')).join('')} を${e.n}セット、セット間${formatDuration(e.r)}`;
+  const q = parseMenuDetail(m.detail);
+  return [`${e.n}本`, (m.r ?? q.r) && 'レスト' + formatDuration(e.r)].filter(Boolean).join('、');
+};
 const menuCore = m => {
   const o = { name: m.name, detail: m.detail || '' };
   ['n', 'r', 'k', 'dm', 'q', 'parts', 'gaps', 'walk'].forEach(x => {
@@ -437,14 +453,18 @@ function openPastePreview(l, src) {
       const y = dialogEl.scrollTop;
       openDialog(
         dialogHead('確認と修正') +
-          `<p class="s gap10">違うところはここで直せます。登録したあとも編集できます。</p>${l.map((x, i) => `<div class="pv"><div class="pr"><input data-parsedfield="${i}/name" value="${escapeHtml(x.name)}" aria-label="セットの名前"><select data-parsedfield="${i}/wd" aria-label="曜日"><option value="">曜日なし</option>${[1, 2, 3, 4, 5, 6, 0].map(d => `<option value="${d}" ${x.wd === d ? 'selected' : ''}>${WEEKDAYS[d]}曜</option>`).join('')}</select><button data-parsedremove="${i}" aria-label="このセットを外す">×</button></div>${x.items.map((m, k) => `<div class="pr"><input data-parsedfield="${i}/${k}/name" value="${escapeHtml(m.name)}" aria-label="種目"><input data-parsedfield="${i}/${k}/detail" value="${escapeHtml(m.detail)}" aria-label="内容"><button data-parsedremove="${i}/${k}" aria-label="外す">×</button></div>`).join('')}<button data-parsedadd="${i}">＋ 行</button></div>`).join('')}<label class="chk" id="rpw" ${dup() ? '' : 'hidden'}><input type="checkbox" id="rp" checked><span class="m0">同じ名前のセットは入れ替える</span></label><p id="dlge" role="alert" style="color:var(--act);margin:8px 0"></p><div class="row"><button class="go" id="pok">${l.length}つのセットを登録</button><button id="pbk">文章にもどる</button></div>`,
+          `<p class="s gap10">違うところはここで直せます。登録したあとも編集できます。</p>${l.map((x, i) => `<div class="pv"><div class="pr"><input data-parsedfield="${i}/name" value="${escapeHtml(x.name)}" aria-label="セットの名前"><select data-parsedfield="${i}/wd" aria-label="曜日"><option value="">曜日なし</option>${[1, 2, 3, 4, 5, 6, 0].map(d => `<option value="${d}" ${x.wd === d ? 'selected' : ''}>${WEEKDAYS[d]}曜</option>`).join('')}</select><button data-parsedremove="${i}" aria-label="このセットを外す">×</button></div>${x.items.map((m, k) => `<div class="pr"><input data-parsedfield="${i}/${k}/name" value="${escapeHtml(m.name)}" aria-label="種目"><input data-parsedfield="${i}/${k}/detail" value="${escapeHtml(m.detail)}" aria-label="内容"><button data-parsedremove="${i}/${k}" aria-label="外す">×</button></div><p class="s" data-reading="${i}/${k}">読み取り：${escapeHtml(readingText(m))}</p>`).join('')}<button data-parsedadd="${i}">＋ 行</button></div>`).join('')}<label class="chk" id="rpw" ${dup() ? '' : 'hidden'}><input type="checkbox" id="rp" checked><span class="m0">同じ名前のセットは入れ替える</span></label><p id="dlge" role="alert" style="color:var(--act);margin:8px 0"></p><div class="row"><button class="go" id="pok">${l.length}つのセットを登録</button><button id="pbk">文章にもどる</button></div>`,
       );
       dialogEl.scrollTop = y;
       dialogEl.querySelectorAll('[data-parsedfield]').forEach(
         e =>
           (e.oninput = () => {
             const [i, k, f] = e.dataset.parsedfield.split('/');
-            if (f) l[i].items[k][f] = e.value;
+            if (f) {
+              l[i].items[k][f] = e.value;
+              dialogEl.querySelector(`[data-reading="${i}/${k}"]`).textContent =
+                '読み取り：' + readingText(l[i].items[k]);
+            }
             else l[i][k] = k === 'wd' ? (e.value === '' ? '' : +e.value) : e.value;
             byId('rpw').hidden = !dup();
           }),
@@ -536,4 +556,4 @@ onChange('menucheck', (i, el) =>
   }),
 );
 
-fileReady('training.js', '1.2');
+fileReady('training.js', '1.4');

@@ -575,7 +575,7 @@ async function keepAwake(on) {
 /* 屋外表示：日ざしの下でも読めるよう、白地に黒だけにする */
 const viewButtons = () =>
   `<div class="row views">${autoRestButton()}${soundButton()}<button class="txt" data-act="outdoor" aria-pressed="${!!store.settings.main?.sun}">屋外表示</button></div>`;
-const applyOutdoor = () => byId('rn').classList.toggle('sun', !!store.settings.main?.sun);
+const applyOutdoor = () => document.documentElement.classList.toggle('sun', !!store.settings.main?.sun);
 ACTIONS.outdoor = () => saveSettings({ sun: !store.settings.main?.sun });
 /* w：'s' その日の全部、'club' チーム練習だけ、'own' 自主練だけ、それ以外はメニュー表の番号 */
 function openWorkout(w) {
@@ -700,9 +700,8 @@ function timeEntryHtml(m) {
     step = x =>
       `<button data-workout="adjust/${x}" ${(t ?? last) ? '' : 'disabled'} aria-label="${Math.abs(x) / 100}秒${x > 0 ? '増やす' : '減らす'}">${x > 0 ? '+' : '−'}.0${Math.abs(x)}</button>`;
   return `<div class="entry"><div class="steps">${step(-5)}${step(-1)}<button class="val ${t ? '' : 'dim'}" data-workout="pad" aria-expanded="${!!workout.pad}" aria-label="タイムを打つ">${t ? t.toFixed(2) : last ? last.toFixed(2) : '0.00'}</button>${step(1)}${step(5)}</div>
- <p class="s">${t ? 'この数字で記録します' : last ? '前回の数字です。±で直すか、押して打ちます' : '数字を押すとテンキーが出ます'}</p>
- ${workout.pad ? `<div class="pad">${[7, 8, 9, 4, 5, 6, 1, 2, 3].map(n => `<button data-workout="key/${n}">${n}</button>`).join('')}<button data-workout="key/clear">消す</button><button data-workout="key/0">0</button><button data-workout="key/back" aria-label="1つ戻す">←</button></div>` : ''}
- <button class="rec" data-workout="record" ${t || last ? '' : 'disabled'}>${(t ?? last)?.toFixed(2) ?? 'タイム'} を記録${isCombo(effectiveSets(m)) ? `（${effectiveSets(m).parts[m.p || 0]}m）` : 'して1本'}</button></div>`;
+ ${t ? '' : `<p class="s">${last ? 'タイムを残すときは、数字を押すか±で直します' : 'タイムを残すときは、数字を押します'}</p>`}
+ ${workout.pad ? `<div class="pad">${[7, 8, 9, 4, 5, 6, 1, 2, 3].map(n => `<button data-workout="key/${n}">${n}</button>`).join('')}<button data-workout="key/clear">消す</button><button data-workout="key/0">0</button><button data-workout="key/back" aria-label="1つ戻す">←</button></div>` : ''}</div>`;
 }
 function typeKey(key) {
   const d = workout.digits || '';
@@ -754,24 +753,30 @@ function drawWorkout() {
     md = workout.m || (e.k ? 'work' : 'rest'),
     on = !!timer && !timer.over,
     idle = md === 'sw' ? '0.0' : formatMMSS(md === 'work' ? e.k || 30 : slotSeconds(e, slot));
+  // 走った直後に見るのは「種目・本数・時間・次に押すもの」だけ。ほかは「くわしく」に入れる
+  const entered = enteredTime(m),
+    done = `${entered ? entered.toFixed(2) + ' を記録して' : ''}${combo ? e.parts[part] + 'm ' : '1本'}終わった`;
   setHtml(
     R,
-    `<div class="row sp"><button class="txt" data-workout="list">≡ 一覧</button><span class="cnt" style="font-size:24px">${p + 1} / ${l.length}</span><button class="txt" data-itemedit="s/${workout.i}">編集</button></div>${viewButtons()}
- <h1>${escapeHtml(m.name)}</h1><div class="de">${escapeHtml(m.detail)}</div>${m.memo ? `<p class="s">${escapeHtml(m.memo)}</p>` : ''}
- <div class="row sp" style="margin-top:14px;flex-wrap:nowrap"><span class="cnt" style="font-size:27px;white-space:nowrap">${c} / ${e.n} ${combo ? 'セット' : '本'}</span><span class="row" style="flex-wrap:nowrap;flex:none"><button data-workout="n-" aria-label="本数を減らす">−</button><button data-workout="n+" aria-label="本数を増やす">＋</button><button data-workout="undo" ${c || part ? '' : 'disabled'}>1本もどす</button></span></div>${e.n <= 20 ? `<div class="dots up10">${Array.from({ length: Math.max(e.n, Math.min(c, 20)) }, (_, k) => `<i class="${k < c ? 'y' : ''}"></i>`).join('')}</div>` : ''}${combo ? `<div class="legs up12" aria-label="1セットの中身">${e.parts.map((x, i) => `<span class="${full || i < part ? 'y' : i === part ? 'now' : ''}">${x}m</span>${i < e.gaps.length ? `<button data-restedit="s/${workout.i}" aria-label="間のレストを変える">${formatDuration(e.gaps[i])}</button>` : ''}`).join('')}<button data-restedit="s/${workout.i}">セット間 ${formatDuration(e.r)}</button></div>` : ''}
- <div class="tbox ${timer?.over ? 'over' : ''}"><div class="seg">${[
+    `<div class="row sp"><button class="txt" data-workout="list">≡ 一覧</button><span class="cnt" style="font-size:24px">${p + 1} / ${l.length}</span><button class="txt" data-workout="more" aria-expanded="${!!workout.more}">${workout.more ? '閉じる' : 'くわしく'}</button></div>
+ <h1>${escapeHtml(m.name)}</h1><div class="de">${escapeHtml(m.detail)}</div>
+ <div class="row sp" style="flex-wrap:nowrap"><span class="cnt" style="font-size:30px;white-space:nowrap">${c} / ${e.n} ${combo ? 'セット' : '本'}</span><button class="txt" data-workout="undo" ${c || part ? '' : 'disabled'}>1本もどす</button></div>${combo ? `<div class="legs up6" aria-label="1セットの中身">${e.parts.map((x, i) => `<span class="${full || i < part ? 'y' : i === part ? 'now' : ''}">${x}m</span>`).join('')}</div>` : e.n <= 20 ? `<div class="dots up6">${Array.from({ length: Math.max(e.n, Math.min(c, 20)) }, (_, k) => `<i class="${k < c ? 'y' : ''}"></i>`).join('')}</div>` : ''}
+ <div class="more" ${workout.more ? '' : 'hidden'}>${viewButtons()}
+ <div class="row"><button data-workout="n-">本数 −</button><button data-workout="n+">本数 ＋</button><button data-itemedit="s/${workout.i}">メニューを編集</button><button data-restedit="s/${workout.i}">レストを編集</button></div>
+ <div class="seg up10">${[
    ['rest', 'レスト'],
    ['work', '動く＋レスト'],
    ['sw', '計測'],
  ]
    .map(x => `<button data-workout="m/${x[0]}" aria-pressed="${md === x[0]}">${x[1]}</button>`)
    .join('')}</div>
- ${md === 'sw' ? '' : md === 'work' ? (on ? '' : `<div class="chips up8"><span>動く</span>${templateChips('works', e.k)}</div><div class="chips"><span>レスト</span>${templateChips('rests', e.r)}</div>`) : `${combo ? '' : `<div class="chips up8">${templateChips('rests', e.r)}</div>`}${combo ? `<button class="txt" data-workout="walk" aria-pressed="${e.walk}">${e.walk ? '✓ ' : ''}歩いて戻ってからレスト</button>` : ''}<button class="txt" data-restedit="s/${workout.i}">レストを編集</button>`}
- <div id="rT" data-idle="${idle}">${idle}</div><div class="s">${timer ? (timer.over ? (combo ? `次は${e.parts[part]}m` : '次の1本へ') : timer.ready ? 'スタートを押すと始まります' : timer.left != null ? 'ストップ中' : timer.k === 'work' ? '動く' : timer.k === 'sw' ? '計測中' : combo ? (part ? `間のレスト。次は${e.parts[part]}m` : 'セット間のレスト') : 'レスト中') : workout.walk ? '歩いて戻る。戻ったら下のボタン' : md === 'work' ? `動く${formatDuration(e.k || 30)} → レスト${formatDuration(e.r)}` : md === 'sw' ? '止めるとタイムに残せます' : combo ? (slot == null ? 'セット間のレスト' : e.walk ? '戻ってから始まる、間のレスト' : isAutoRest() ? '間のレスト。自動で始まります' : '間のレスト') : isAutoRest() ? '1本終わると自動で始まります' : '1本終わったら、スタートを押します'}</div><div id="rB"><i></i></div>
+ ${md === 'sw' ? '' : md === 'work' ? (on ? '' : `<div class="chips up8"><span>動く</span>${templateChips('works', e.k)}</div><div class="chips"><span>レスト</span>${templateChips('rests', e.r)}</div>`) : `${combo ? '' : `<div class="chips up8">${templateChips('rests', e.r)}</div>`}${combo ? `<button class="txt" data-workout="walk" aria-pressed="${e.walk}">${e.walk ? '✓ ' : ''}歩いて戻ってからレスト</button>` : ''}`}
+ ${m.memo ? `<p class="s">${escapeHtml(m.memo)}</p>` : ''}${m.times?.length ? `<div class="cnt" style="font-size:26px;line-height:1.3;margin-bottom:8px">${m.times.map((t, i) => `<button class="did" data-workout="deltime/${i}" aria-label="${t.toFixed(2)}を消す">${combo && timeParts(m) ? `<small>${e.parts[m.tp[i]]}m </small>` : ''}${t.toFixed(2)}<small>×</small></button>`).join('')}</div>` : ''}${previousSameMenu(m)}</div>
+ <div class="tbox ${timer?.over ? 'over' : ''}"><div id="rT" data-idle="${idle}">${idle}</div><div class="s">${timer ? (timer.over ? (combo ? `次は${e.parts[part]}m` : '次の1本へ') : timer.ready ? 'スタートを押すと始まります' : timer.left != null ? 'ストップ中' : timer.k === 'work' ? '動く' : timer.k === 'sw' ? '計測中' : combo ? (part ? `間のレスト。次は${e.parts[part]}m` : 'セット間のレスト') : 'レスト中') : workout.walk ? '歩いて戻る。戻ったら下のボタン' : md === 'work' ? `動く${formatDuration(e.k || 30)} → レスト${formatDuration(e.r)}` : md === 'sw' ? '止めるとタイムに残せます' : combo ? (slot == null ? 'セット間のレスト' : e.walk ? '戻ってから始まる、間のレスト' : isAutoRest() ? '間のレスト。自動で始まります' : '間のレスト') : isAutoRest() ? '1本終わると自動で始まります' : '1本終わったら、スタートを押します'}</div><div id="rB"><i></i></div>
  ${md === 'sw' ? `<div class="three" style="grid-template-columns:1fr 1fr">${timer?.k === 'sw' ? `<button data-workout="swtoggle">${timer.ready ? 'スタート' : timer.left != null ? '再開' : 'ストップ'}</button><button data-workout="reset">リセット</button><button data-workout="stop">中止</button><button class="main" style="min-height:52px;margin:0" data-workout="swrec" ${timer.ready ? 'disabled' : ''}>記録する</button>` : '<button class="main" style="min-height:52px;margin:0;grid-column:1/-1" data-workout="sw">スタート</button>'}</div>` : `<div class="three"><button data-workout="sub">−${md === 'work' && !on ? 5 : 30}秒</button><button data-workout="tgl">${on ? (timer.ready ? 'スタート' : timer.left != null ? '再開' : 'ストップ') : md === 'work' ? '動くを開始' : 'レスト開始'}</button><button data-workout="add">+${md === 'work' && !on ? 5 : 30}秒</button></div>${timer ? '<button class="txt" data-workout="reset">リセット</button><button class="txt" data-workout="stop">中止</button>' : ''}`}</div>
- ${m.times?.length ? `<div class="cnt" style="font-size:26px;line-height:1.3;margin-bottom:8px">${m.times.map((t, i) => `<button class="did" data-workout="deltime/${i}" aria-label="${t.toFixed(2)}を消す">${combo && timeParts(m) ? `<small>${e.parts[m.tp[i]]}m </small>` : ''}${t.toFixed(2)}<small>×</small></button>`).join('')}</div>` : ''}${previousSameMenu(m)}
+ ${m.times?.length && !workout.more ? `<p class="s">${escapeHtml(itemTimesText(m))}</p>` : ''}
  ${timeEntryHtml(m)}
- <div class="foot">${full ? `<button class="main" data-workout="next">${nx ? '次へ：' + escapeHtml(nx.name) : '練習を終える'}</button>` : workout.walk ? `<button class="main" data-workout="returned">戻った（レスト${formatDuration(e.gaps[part - 1])}）</button>` : `<button class="main" data-workout="one">${combo ? e.parts[part] + 'm 終わった' : '1本終わった'}</button>`}<div class="row sp"><button class="txt" data-workout="prev" ${p ? '' : 'disabled'}>‹ 前へ</button>${workout.walk ? `<button class="txt" data-workout="nowalk">休まず${e.parts[part]}mへ</button>` : full ? `<button class="txt" data-workout="one">もう1${combo ? 'セット' : '本'}</button>` : `<button class="txt" data-workout="next">${nx ? '次のメニューへ ›' : '終える ›'}</button>`}</div></div>`,
+ <div class="foot">${full && !entered ? `<button class="main" data-workout="next">${nx ? '次へ：' + escapeHtml(nx.name) : '練習を終える'}</button>` : workout.walk ? `<button class="main" data-workout="returned">戻った（レスト${formatDuration(e.gaps[part - 1])}）</button>` : `<button class="main" data-workout="one">${done}</button>`}<div class="row sp"><button class="txt" data-workout="prev" ${p ? '' : 'disabled'}>‹ 前へ</button>${workout.walk ? `<button class="txt" data-workout="nowalk">休まず${e.parts[part]}mへ</button>` : full ? `<button class="txt" data-workout="one">もう1${combo ? 'セット' : '本'}</button>` : `<button class="txt" data-workout="next">${nx ? '次のメニューへ ›' : '終える ›'}</button>`}</div></div>`,
   );
   showTimerDigits();
 }
@@ -782,8 +787,10 @@ function workoutAction(a) {
     md = m && (workout.m || (e.k ? 'work' : 'rest'));
   if (k === 'pad') {
     workout.pad = !workout.pad;
+    // 前回の数字を、そのまま残せるように入れておく
+    if (workout.pad && enteredTime(m) == null) workout.adjusted = lastTimeOf(m) || null;
     drawWorkout();
-    if (workout.pad) byId('rn').querySelector('.rec').scrollIntoView({ block: 'center' });
+    if (workout.pad) byId('rn').querySelector('.pad').scrollIntoView({ block: 'end' });
   } else if (k === 'key') typeKey(v);
   else if (k === 'adjust') {
     const base = enteredTime(m) ?? lastTimeOf(m);
@@ -791,12 +798,6 @@ function workoutAction(a) {
     workout.digits = '';
     workout.adjusted = Math.max(0.01, Math.round(base * 100 + +v) / 100);
     drawWorkout();
-  } else if (k === 'record') {
-    const t = enteredTime(m) ?? lastTimeOf(m);
-    if (!t) return;
-    clearEntry();
-    workout.pad = false;
-    completeSet(workout.i, t);
   } else if (k === 'deltime')
     deleteWithUndo(() =>
       updateWorkoutItem(workout.i, {
@@ -830,7 +831,15 @@ function workoutAction(a) {
     showView('menu', 1);
   } else if (k === 'next') moveWorkoutItem(1);
   else if (k === 'prev') moveWorkoutItem(-1);
-  else if (k === 'one') completeSet(workout.i);
+  else if (k === 'more') {
+    workout.more = !workout.more;
+    drawWorkout();
+  } else if (k === 'one') {
+    const t = enteredTime(m);
+    clearEntry();
+    workout.pad = false;
+    completeSet(workout.i, t || undefined);
+  }
   else if (k === 'undo') {
     workout.walk = false;
     updateWorkoutItem(
@@ -921,4 +930,4 @@ onClick('timepreset', v => {
   else pickTemplate(kind, +x);
 });
 
-fileReady('timer.js', '1.2');
+fileReady('timer.js', '1.4');

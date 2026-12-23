@@ -17,19 +17,17 @@
  */
 
 /* ==================== 1. デザインの変数：色・書体・角の丸みの初期値。実際の値は look.js の lookVariables() が計算して上書きする ==================== */
-:root,
-[data-skin] {
-  color-scheme: light dark;
-}
 :root {
-  --bg: light-dark(#fff, #131316);
-  --ink: light-dark(#15171c, #f3f4f6);
-  --sub: light-dark(#6b6c72, #a3a4ab);
-  --line: light-dark(#e2e2e4, #38383d);
-  --soft: light-dark(#f1f1f3, #232327);
+  color-scheme: light;
+  --bg: #fff;
+  --ink: #15171c;
+  --sub: #5d5e65;
+  --line: #dedee2;
+  --edge: #85868c;
+  --soft: #e9e9ec;
   --track: #1d1d22;
-  --act: light-dark(#6d3fd6, #b79bf5);
-  --onact: light-dark(#fff, #111);
+  --act: #6d3fd6;
+  --onact: #fff;
   --fill: var(--act);
   --onfill: var(--onact);
   --chalk: #fff;
@@ -37,6 +35,19 @@
   --gold: #b99cff;
   --num: "Saira Semi Condensed", "Arial Narrow", sans-serif;
   --body: "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #131316;
+    --ink: #f3f4f6;
+    --sub: #b0b1b8;
+    --line: #38383d;
+    --edge: #808188;
+    --soft: #2a2a2f;
+    --act: #b79bf5;
+    --onact: #111;
+  }
 }
 [data-skin] {
   --page: none;
@@ -67,15 +78,6 @@
   --br: 8px;
   --ns: normal;
 }
-:root[data-theme="light"],
-:root[data-theme="light"] [data-skin] {
-  color-scheme: light;
-}
-:root[data-theme="dark"],
-:root[data-theme="dark"] [data-skin] {
-  color-scheme: dark;
-}
-
 /* ==================== 2. 土台：文字、入力欄、ボタンなど、要素そのもの ==================== */
 body {
   margin: 0;
@@ -130,7 +132,7 @@ textarea {
   width: 100%;
   min-height: 46px;
   padding: 9px 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 8px;
   background: var(--pane);
 }
@@ -443,6 +445,7 @@ body::before {
 }
 /* 選択中：薄い色 */
 :is(.seg, .chips, .c3, .hard, .wd7) button[aria-pressed="true"] {
+  border: 2px solid var(--act);
   background: color-mix(in srgb, var(--act) 15%, var(--bg));
   color: var(--act);
   font-weight: 700;
@@ -519,7 +522,59 @@ body::before {
 }
 .vtool {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
+}
+.vtool button {
+  padding-inline: 4px;
+}
+#notes h2 {
+  margin-top: 28px;
+}
+#frameNo {
+  font-variant-numeric: tabular-nums;
+}
+/* 気づき：場面の写真と、コメント */
+.note {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 12px;
+}
+/* 日誌の1種目：入力欄がどの種目のものか分かるように、面でまとめる */
+.item.mitem {
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: var(--r);
+  background: var(--soft);
+}
+.mitem :is(input[type="text"], button) {
+  background: var(--bg);
+}
+.sun .item.mitem {
+  border: 2px solid #000;
+}
+.mr.now {
+  margin-inline: -10px;
+  padding-inline: 10px;
+  border-radius: var(--r);
+  background: var(--soft);
+}
+.mr.now .mb,
+.mr.now .tag {
+  background: none;
+}
+.note .nw {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.note > button {
+  padding: 0;
+  overflow: hidden;
+  align-self: start;
+}
+.note img {
+  display: block;
+  width: 100%;
 }
 /* 今日の画面で、動画だけは色を敷いて目立たせる */
 .card.vid {
@@ -567,9 +622,12 @@ body::before {
   flex: none;
   font-size: 14px;
 }
+/* 「編集」「削除」：押し間違えないように離す */
 .nw {
-  white-space: nowrap;
+  display: inline-flex;
   flex: none;
+  gap: 10px;
+  white-space: nowrap;
 }
 .qk {
   display: grid;
@@ -724,7 +782,7 @@ body::before {
 }
 small,
 .s {
-  font-size: 14px;
+  font-size: 15px;
   color: var(--sub);
 }
 .go {
@@ -747,15 +805,16 @@ small,
 h3 .txt {
   margin-left: 6px;
 }
-.row.nw {
-  margin-left: -6px;
-}
 details.fold {
   padding-block: 4px;
 }
 /* 行ごとの「編集・削除」は目立たせない */
 .nw .txt {
+  min-height: 40px;
   margin-inline: 0;
+  padding: 4px 11px;
+  border: 1px solid var(--line);
+  background: var(--bg);
   color: var(--sub);
 }
 .best {
@@ -841,7 +900,7 @@ nav button[aria-current="page"] {
 }
 .tag {
   display: inline-block;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   border-radius: 5px;
   padding: 1px 7px;
@@ -1253,14 +1312,153 @@ textarea {
   align-items: center;
   gap: 12px;
 }
+/* 動画を測る全画面：動画は上で伸び縮みし、ボタンは親指の届く下に固定する */
+#vm {
+  --bg: var(--track);
+  --ink: var(--chalk);
+  --sub: var(--hs);
+  --act: var(--gold);
+  --fill: var(--chalk);
+  --onfill: var(--track);
+  --pane: transparent;
+  --edge: color-mix(in srgb, var(--chalk) 55%, transparent);
+  --soft: color-mix(in srgb, var(--chalk) 16%, transparent);
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  background: var(--track);
+  color: var(--chalk);
+  padding-top: calc(var(--sat) + 6px);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.vmtop {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  padding-inline: 6px;
+}
+.vmtop .txt {
+  margin: 0;
+  padding: 0;
+  color: var(--chalk);
+  font-size: 24px;
+}
+.vmtop .txt:last-child {
+  font-size: 17px;
+}
+.vmstage {
+  flex: 1 1 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 140px;
+  margin-top: 6px;
+  overflow: hidden;
+  background: #000;
+  touch-action: none;
+}
+#zoom {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  min-height: 40px;
+  padding: 4px 12px;
+  background: #000a;
+  color: #fff;
+}
+.vmpanel {
+  flex: none;
+  padding: 4px max(14px, env(safe-area-inset-left, 0px)) calc(8px + env(safe-area-inset-bottom, 0px));
+}
+.vmbar {
+  position: relative;
+}
+#marks i {
+  position: absolute;
+  top: 2px;
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--chalk);
+}
+#marks .off {
+  top: 32px;
+  background: var(--gold);
+}
+.vmpanel select {
+  min-height: 36px;
+  padding-block: 2px;
+}
+.vmpanel option {
+  color: #000;
+}
+.vmstep {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-block: 6px;
+}
+.vmstep button {
+  min-height: 48px;
+  padding: 0;
+  font-size: 16px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+.vmpanel .big2 button {
+  min-height: 62px;
+}
+#kres {
+  min-height: 48px;
+  padding-block: 4px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+#kres b {
+  font-size: 20px;
+}
+.vmpanel .big2 + .row {
+  margin-top: 8px;
+}
+.vmpanel .seg button {
+  padding-inline: 11px;
+}
+.vmpanel .next {
+  background: var(--fill);
+  color: var(--onfill);
+  font-weight: 700;
+}
+.vmpanel textarea {
+  min-height: 64px;
+}
+.vmpanel .txt {
+  color: var(--chalk);
+}
+.sample {
+  padding: 14px 16px;
+  border-radius: var(--r);
+  background: var(--soft);
+}
+.sample svg {
+  display: block;
+  width: 100%;
+}
+.sample .nums {
+  grid-template-columns: repeat(3, 1fr);
+}
 #stage {
   position: relative;
-  margin: auto;
+  flex: none;
   background: #000;
-  border-radius: 10px;
-  overflow: hidden;
+  transform-origin: 0 0;
 }
 #stage video {
+  width: 100%;
+  height: 100%;
   max-height: none;
   border-radius: 0;
 }
@@ -1416,6 +1614,18 @@ textarea {
   background: var(--gold);
   width: 0;
 }
+#rn .de + .row {
+  margin-top: 12px;
+}
+#rn > * {
+  flex-shrink: 0;
+}
+#rn .more {
+  padding-block: 12px 8px;
+}
+#rn .more .views {
+  margin-block: 4px 10px;
+}
 #rn .foot {
   position: sticky;
   bottom: 0;
@@ -1535,18 +1745,35 @@ textarea {
 #rn .views .txt[aria-pressed="true"] {
   padding-inline: 12px;
 }
-#rn.sun {
-  --track: #fff;
-  --chalk: #000;
-  --hs: #222;
-  --gold: #000;
+/* 屋外表示：アプリ全体を、白地に黒の太い枠だけにする */
+:root.sun {
+  color-scheme: light !important;
+  --bg: #fff !important;
+  --page: none !important;
+  --pane: #fff !important;
+  --float: #fff !important;
+  --cap: #fff !important;
+  --ink: #000 !important;
+  --sub: #222 !important;
+  --line: #000 !important;
+  --edge: #000 !important;
+  --soft: #fff !important;
+  --act: #000 !important;
+  --onact: #fff !important;
+  --fill: #000 !important;
+  --onfill: #fff !important;
+  --track: #fff !important;
+  --band: #fff !important;
+  --chalk: #000 !important;
+  --hs: #222 !important;
+  --gold: #000 !important;
 }
-#rn.sun button {
-  border-width: 2px;
-  border-color: #000;
+.sun button:not(.txt, .tabs *, nav *, .mt *, .card, .ev, .opt, .setb, .back, .qm, .go1, .mb) {
+  border: 2px solid #000;
 }
-#rn.sun .txt {
-  border-width: 0;
+.sun :is(.seg, .chips, .c3, .hard, .wd7) button[aria-pressed="true"] {
+  background: #000;
+  color: #fff;
 }
 #rn .tbox.over button {
   color: var(--track);
@@ -1906,4 +2133,32 @@ label :is(input, select, textarea) {
 .sheet td:first-child,
 .sheet th {
   white-space: nowrap;
+}
+
+/* 印刷：紙面だけを出す */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #sheet,
+  #sheet * {
+    visibility: visible;
+  }
+  #sheet {
+    position: absolute;
+    inset: 0 0 auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  nav,
+  #fab,
+  #tb,
+  #toast {
+    display: none !important;
+  }
+  .sheet tr,
+  .sheet svg {
+    break-inside: avoid;
+  }
 }

@@ -178,7 +178,7 @@ function jogHomeHtml() {
 }
 addView('jog', {
   tabs: [
-    ['list', '記録', drawJogList],
+    ['list', '一覧', drawJogList],
     ['graph', '推移', drawJogGraph],
   ],
 });
@@ -205,4 +205,4 @@ onClick('jogmetric', k => {
   render();
 });
 
-fileReady('jog.js', '1.2');
+fileReady('jog.js', '1.4');

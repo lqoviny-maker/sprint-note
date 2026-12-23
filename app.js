@@ -25,7 +25,7 @@ const homeCards = () => {
 };
 let quickInputValue = '',
   diaryFilter = 'all',
-  diaryLimit = 20;
+  diaryLimit = 3;
 function spark(l, b) {
   const D = bestByDay(l).slice(-8);
   if (D.length < 2) return '';
@@ -72,10 +72,11 @@ function drawHome() {
     video: () =>
       `<button class="card w vid" data-go="video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h12v12H3zM15 10.5l6-3.5v10l-6-3.5"/></svg><span><b>動画で走りを測る</b><span class="s block">${measured ? '前回　' + (measureText(measured) || formatDate(measured.date)) : '接地時間・ピッチ・歩幅・前傾の角度'}</span></span></button>`,
     pb: () =>
+      b &&
       `<button class="card red w" data-open="rec/${raceBest ? 'race' : 'me'}"><span class="row sp"><span><span class="s">${escapeHtml(eventName(currentEvent))} ${raceBest ? '大会' : '練習'}ベスト</span><span class="n" style="font-size:64px">${b ? b.time.toFixed(2) : '--'}</span><span class="s">${!b ? 'まだ記録がありません' : g ? (isGoalReached(b, g) ? '目標達成' : '目標まで あと' + Math.abs(b.time - g).toFixed(2) + eventUnit(currentEvent)) : 'グラフを見る'}</span>${raceBest && practiceBest ? `<span class="s block">練習ベスト ${practiceBest.time.toFixed(2)}</span>` : ''}${b && g && goalPaceText(b, g) ? `<span class="s block">${escapeHtml(goalPaceText(b, g))}</span>` : ''}</span>${spark(l.slice(-12), b)}</span></button>`,
     meet: () =>
       askResultHtml() +
-      `<button class="card w" data-open="meet/day"><span class="s">${m ? escapeHtml(m.name) : '次の試合'}</span><span class="n">${m ? (daysLeft(m) ? daysLeft(m) + '<span style="font-size:18px"> 日</span>' : '今日') : '--'}</span></button>`,
+      (!m ? '<button class="card w" data-new="meets"><span class="s">＋ 次の試合を登録する</span></button>' : `<button class="card w" data-open="meet/day"><span class="s">${m ? escapeHtml(m.name) : '次の試合'}</span><span class="n">${m ? (daysLeft(m) ? daysLeft(m) + '<span style="font-size:18px"> 日</span>' : '今日') : '--'}</span></button>`),
     club: clubCardHtml,
     lift: liftHomeHtml,
     jog: jogHomeHtml,
@@ -101,11 +102,17 @@ function drawHome() {
       );
     setHtml(
       byId('cards'),
-      L.map((c, i) => H[c.k]() + (i === p ? '<div class="w" data-alertbox></div>' : '')).join('') +
+      L.map((c, i) => (H[c.k]() || '') + (i === p ? '<div class="w" data-alertbox></div>' : '')).join('') +
         (p < 0 ? '<div class="w" data-alertbox></div>' : ''),
     );
   }
   drawBackupReminder();
+  setHtml(
+    byId('upd'),
+    updateReady
+      ? '<div class="row sp card"><b>新しい版があります</b><button class="go" data-act="reload">反映する</button></div>'
+      : '',
+  );
   drawDiary();
 }
 function drawDiary() {
@@ -232,7 +239,7 @@ function drawDiary() {
           `<div class="day"><div class="dt"><b>${x.getDate()}</b><span class="s">${WEEKDAYS[x.getDay()]}</span></div><div class="evs">${D[d].join('')}</div></div>`
         );
       })
-      .join('') + (K.length > diaryLimit ? '<button data-act="more">もっと前を見る</button>' : '') ||
+      .join('') + (K.length > diaryLimit ? '<button data-act="more">前の日記を見る</button>' : '') ||
       '<p class="empty">右下の＋から記録すると、日付ごとにここへ流れていきます。</p>',
   );
 }
@@ -294,6 +301,7 @@ function render() {
   try {
     if (booted) ensureValidEvent();
     const view = VIEWS[currentView];
+    applyOutdoor();
     drawTabs(currentView);
     view.draw?.();
     view.tabs?.find(([k]) => k === activeTabs[currentView])[2]?.();
@@ -310,6 +318,7 @@ addView('home', { draw: drawHome });
 addView('more', {
   draw() {
     document.querySelectorAll('[data-needs]').forEach(b => (b.hidden = !isFeatureOn(b.dataset.needs)));
+    byId('morefeat').hidden = Object.keys(OPTIONAL_FEATURES).every(isFeatureOn);
   },
 });
 onClick('go', v => showView(v));
@@ -331,7 +340,7 @@ onClick('day', d => {
 });
 onClick('diaryfilter', f => {
   diaryFilter = f;
-  diaryLimit = 20;
+  diaryLimit = f === 'all' ? 3 : 20;
   drawDiary();
 });
 document.addEventListener('input', e => {
@@ -348,8 +357,11 @@ onSubmit('hqf', async () => {
 });
 
 /* 裏で新しい版が届いたとき、記録の途中でなければ反映を勧める */
+let updateReady = false;
 window.offerReload = () => {
-  if (workout || timer) return;
+  updateReady = true;
+  if (currentView === 'home') render();
+  if (workout || timer || !byId('vm').hidden) return;
   showToast('新しい版が届きました');
   clearTimeout(toastTimer);
   const b = document.createElement('button');
@@ -358,6 +370,7 @@ window.offerReload = () => {
   byId('toast').append(b);
   toastTimer = setTimeout(() => (byId('toast').hidden = true), 12000);
 };
+ACTIONS.reload = () => location.reload();
 ACTIONS.files = () =>
   openCopyDialog(
     'ファイルの版',
@@ -385,4 +398,4 @@ started = true;
 startTasks.forEach(fn => fn());
 showView('home');
 startApp();
-fileReady('app.js', '1.2');
+fileReady('app.js', '1.4');

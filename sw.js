@@ -64,6 +64,13 @@ self.addEventListener('activate', e => {
   );
 });
 
+function sameBytes(a, b) {
+  if (a.byteLength !== b.byteLength) return false;
+  const x = new Uint8Array(a),
+    y = new Uint8Array(b);
+  return x.every((v, i) => v === y[i]);
+}
+
 // 全部そろって読めたときだけ、まとめて入れ替える
 async function update() {
   const list = await fetchAll('no-cache');
@@ -71,7 +78,7 @@ async function update() {
   let changed = false;
   for (const [name, res] of list) {
     const old = await cache.match(name);
-    if (!old || (await old.text()) !== (await res.clone().text())) changed = true;
+    if (!old || !sameBytes(await old.arrayBuffer(), await res.clone().arrayBuffer())) changed = true;
   }
   if (!changed) return;
   await Promise.all(list.map(([name, res]) => cache.put(name, res)));

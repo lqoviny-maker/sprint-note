@@ -21,43 +21,39 @@ const formatDate = s => {
   return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate();
 };
 const parseNumber = s => parseFloat(String(s).normalize('NFKC').replace('−', '-').replace(',', '.'));
+/* 使わない機能は、設定で隠せる（settings の off） */
+const isFeatureOn = k => !(store.settings.main?.off || []).includes(k);
 /* ---- 保存 ---- */
 const store = {
   records: {},
   cues: {},
   sessions: {},
-  analyses: {},
   drills: {},
   settings: {},
   measures: {},
   meets: {},
-  plans: {},
   races: {},
   gear: {},
   check: {},
-  team: {},
-  tvids: {},
   sets: {},
   notes: {},
-  looks: {},
   stills: {},
   club: {},
   clubslots: {},
   lifts: {},
   runs: {},
 };
-const storeReady = {};
-let cloudDb = null,
-  userId = null,
-  booted = false,
-  currentEvent = '60',
-  isReadOnly = false,
+let booted = false,
+  currentEvent = '100',
   currentDay = todayISO(),
   currentView = 'home',
   selectedRecordId = null,
   toastTimer;
 /* 不具合の記録：捨てずに残し、設定から見られるようにする（直近30件、端末の中だけ） */
-const ERROR_LOG_KEY = 'sprint-log';
+/* 保存名は、すべて APP_KEY から始める。
+ * 同じ GitHub アカウントに別のアプリを置いても、データが混ざらないようにするため。公開後は変えない */
+const APP_KEY = 'spnote-open';
+const ERROR_LOG_KEY = APP_KEY + '-log';
 function logError(where, e) {
   console.error('[sprint]', where, e);
   if (['wake', 'voice', 'beep'].includes(where)) return;
@@ -75,8 +71,7 @@ function logError(where, e) {
 }
 addEventListener('error', e => logError('画面', e.error || e.message));
 addEventListener('unhandledrejection', e => logError('処理', e.reason));
-const STORAGE_KEY = 'sprint-note';
-const IS_STANDALONE = !!window.SPRINT_SA;
+const STORAGE_KEY = APP_KEY;
 let indexedDb = null;
 const indexedDbRequest = (m, f) =>
   new Promise((ok, ng) => {
@@ -89,28 +84,26 @@ const indexedDbRequest = (m, f) =>
  * 全体を1つの文字（S）で持ち、書くたびに番号（R）を1つ増やす。
  * 番号が自分の知っているものと違えば、別のタブが書いたということなので、
  * 先にそれを読み込み、自分の変更だけを重ねてから書く。上書きで消えることがない。 */
-const REVISION_KEY = 'sprint-note-rev';
+const REVISION_KEY = APP_KEY + '-rev';
 let localRevision = 0;
 let unsavedChanges = []; // [種類, 番号, 中身（消したときは null）]
-const tabChannel = window.BroadcastChannel ? new BroadcastChannel('sprint-note') : null;
+const tabChannel = window.BroadcastChannel ? new BroadcastChannel(APP_KEY) : null;
 const localJson = () => JSON.stringify({ version: SCHEMA_VERSION, ...store });
 async function loadLocal() {
   let raw = null;
-  if (IS_STANDALONE) {
-    try {
-      indexedDb = await new Promise((ok, ng) => {
-        const q = indexedDB.open('sprint-note', 1);
-        q.onupgradeneeded = () => q.result.createObjectStore('kv');
-        q.onsuccess = () => ok(q.result);
-        q.onerror = () => ng(q.error);
-      });
-      navigator.storage?.persist?.().catch(() => {});
-      raw = await indexedDbRequest('readonly', o => o.get('S'));
-      localRevision = (await indexedDbRequest('readonly', o => o.get('R'))) || 0;
-    } catch (err) {
-      logError('load', err);
-      indexedDb = null;
-    }
+  try {
+    indexedDb = await new Promise((ok, ng) => {
+      const q = indexedDB.open(APP_KEY, 1);
+      q.onupgradeneeded = () => q.result.createObjectStore('kv');
+      q.onsuccess = () => ok(q.result);
+      q.onerror = () => ng(q.error);
+    });
+    navigator.storage?.persist?.().catch(() => {});
+    raw = await indexedDbRequest('readonly', o => o.get('S'));
+    localRevision = (await indexedDbRequest('readonly', o => o.get('R'))) || 0;
+  } catch (err) {
+    logError('load', err);
+    indexedDb = null;
   }
   if (!raw) {
     raw = localStorage.getItem(STORAGE_KEY);
@@ -140,7 +133,7 @@ function adoptLocal(raw) {
 }
 /* 別のタブが書いていたら読み直す */
 async function refreshLocal() {
-  if (!booted || userId) return;
+  if (!booted) return;
   try {
     const revision = indexedDb
       ? (await indexedDbRequest('readonly', o => o.get('R'))) || 0
@@ -161,10 +154,6 @@ async function refreshLocal() {
 if (tabChannel) tabChannel.onmessage = refreshLocal;
 document.addEventListener('visibilitychange', () => document.hidden || refreshLocal());
 
-const SHARED_COLLECTIONS = new Set(['team', 'tvids']);
-const usesCloud = c => cloudDb && (userId || SHARED_COLLECTIONS.has(c));
-const cloudCollection = c =>
-  cloudDb.collection(SHARED_COLLECTIONS.has(c) ? c : 'data/users/' + userId + '/lists/' + c);
 function saveLocal(...changes) {
   unsavedChanges.push(...changes);
   const batch = [...unsavedChanges];
@@ -221,85 +210,24 @@ const showToast = m => {
   toastTimer = setTimeout(() => (byId('toast').hidden = true), 3200);
 };
 const listDocs = c => Object.entries(store[c]).map(([id, v]) => ({ ...v, id }));
-const writeQueue = {};
-/* クラウドへは変えた項目だけを送る。別の端末が同じ日の別の項目を直していても、消さずに済む。
- * 項目を減らしたとき、前回の保存に失敗したとき、色の調整中（looks）は、全体を送る。 */
-const sendWhole = new Set();
-function changedFields(before, after) {
-  if (!before) return null;
-  const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
-  const lostKey = (a, b) =>
-    isPlainObject(a) &&
-    (!isPlainObject(b) || Object.keys(a).some(k => b[k] === undefined || lostKey(a[k], b[k])));
-  const patch = {};
-  for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {
-    if (same(before[k], after[k])) continue;
-    if (after[k] === undefined || lostKey(before[k], after[k])) return null;
-    patch[k] = after[k];
-  }
-  return Object.keys(patch).length ? patch : null;
-}
-async function sendDoc(c, id, whole, patch) {
-  const doc = cloudCollection(c).doc(id);
-  if (!patch) return doc.set(whole);
-  try {
-    await doc.update(patch);
-  } catch (e) {
-    // 別の端末が消していたときなど。全体を書き直す
-    if (e?.code !== 'invalid_argument') throw e;
-    await doc.set(whole);
-  }
-}
 function saveDoc(c, id, o) {
-  if (!booted || (usesCloud(c) && !storeReady[c])) {
+  if (!booted) {
     showToast('保存データを読み込み中です。少し待ってからもう一度押してください');
     return Promise.resolve(false);
   }
-  const before = store[c][id];
   store[c][id] = o;
   render();
-  if (!usesCloud(c)) {
-    saveLocal([c, id, o]);
-    return Promise.resolve(true);
-  }
-  const k = c + id,
-    patch = c === 'looks' ? null : changedFields(before, o);
-  return (writeQueue[k] = (writeQueue[k] || Promise.resolve())
-    .then(() => sendDoc(c, id, o, sendWhole.has(k) ? null : patch))
-    .then(
-      () => {
-        sendWhole.delete(k);
-        return true;
-      },
-      e => {
-        if (e?.code === 'invalid_argument' && !SHARED_COLLECTIONS.has(c)) {
-          userId = null;
-          saveLocal([c, id, o]);
-          byId('note').textContent =
-            'このアカウントではアプリに保存できないため、記録はこの端末のブラウザにだけ残ります。';
-          byId('note').hidden = false;
-          return true;
-        }
-        sendWhole.add(k);
-        logError('保存', e);
-        showToast('保存できませんでした。通信を確認してもう一度試してください');
-        return false;
-      },
-    ));
+  saveLocal([c, id, o]);
+  return Promise.resolve(true);
 }
 function deleteDoc(c, id) {
   delete store[c][id];
   render();
-  if (usesCloud(c)) {
-    const k = c + id;
-    writeQueue[k] = (writeQueue[k] || Promise.resolve())
-      .then(() => cloudCollection(c).doc(id).delete())
-      .catch(() => showToast('削除できませんでした'));
-  } else saveLocal([c, id, null]);
+  saveLocal([c, id, null]);
 }
 /* 消す操作はすぐ実行し、直後だけ元に戻せる */
 function deleteWithUndo(f, msg) {
-  if (!booted || Object.keys(store).some(c => usesCloud(c) && !storeReady[c]))
+  if (!booted)
     return showToast('読み込み中です。少し待ってからもう一度押してください');
   const B = {};
   for (const c in store) B[c] = { ...store[c] };
@@ -323,13 +251,9 @@ function deleteWithUndo(f, msg) {
   toastTimer = setTimeout(() => (byId('toast').hidden = true), 7000);
 }
 const average = a => a.reduce((x, y) => x + y, 0) / a.length;
-let askClaude = null;
-let claudeLimits = null;
 const formatTimes = t => t.map(x => (+x).toFixed(2)).join(' / ');
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
-const saveSettings = o =>
-  saveDoc('settings', 'main', { ...store.settings.main, ...o, ...(o.dists && { d80: 1 }) });
-let claudeDownloads = null;
+const saveSettings = o => saveDoc('settings', 'main', { ...store.settings.main, ...o });
 
 /* ---- 画面の描き直し：前と違う所だけを直す ----
  * setHtml(要素, HTML) は中身を丸ごと捨てず、今の部品と見比べて差だけを反映する。
@@ -436,4 +360,4 @@ const onStart = fn => startTasks.push(fn);
 const ACTIONS = {};
 onClick('act', (name, b) => ACTIONS[name](b));
 
-fileReady('base.js', '2026-12-22i');
+fileReady('base.js', '1.0');

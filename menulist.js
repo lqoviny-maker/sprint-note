@@ -1,6 +1,6 @@
 'use strict';
 /* menulist.js
- * メニュー一覧：部活と自主練を、週ごと・月ごとに並べて見る
+ * メニュー一覧：チーム練習と自主練を、週ごと・月ごとに並べて見る
  */
 let listKind = 'all';
 let listWeeks = 1;
@@ -11,11 +11,11 @@ const clubBlock = d => {
   const c = clubOf(d);
   // 過ぎた日は、書いたものがあるときだけ出す
   if (!store.club[d] && (d < todayISO() || !clubSlotsOf(d).length)) return '';
-  if (c.off) return '<div class="mb"><span class="tag club">部活</span> 休み</div>';
+  if (c.off) return '<div class="mb"><span class="tag club">チーム練習</span> 休み</div>';
   const menus = clubMenus(c),
     common = menus.find(x => !x[0]),
     groups = menus.filter(x => x[0]);
-  return `<button class="mb" data-clubopen="${d}"><span class="tag club">部活</span> <span class="s">${escapeHtml(clubHeadText(c))}${c.hard ? `　キツさ ${c.hard}` : ''}</span>${common ? `<span class="prewrap block">${escapeHtml(common[1])}</span>` : ''}${groups.length ? `<span class="cols">${groups.map(([g, t]) => `<span><b class="block">${escapeHtml(g)}</b><span class="prewrap">${escapeHtml(t)}</span></span>`).join('')}</span>` : ''}${menus.length ? '' : '<span class="s block">メニュー未定</span>'}</button>`;
+  return `<button class="mb" data-clubopen="${d}"><span class="tag club">チーム練習</span> <span class="s">${escapeHtml(clubHeadText(c))}${c.hard ? `　キツさ ${c.hard}` : ''}</span>${common ? `<span class="prewrap block">${escapeHtml(common[1])}</span>` : ''}${groups.length ? `<span class="cols">${groups.map(([g, t]) => `<span><b class="block">${escapeHtml(g)}</b><span class="prewrap">${escapeHtml(t)}</span></span>`).join('')}</span>` : ''}${menus.length ? '' : '<span class="s block">メニュー未定</span>'}</button>`;
 };
 const liftBlock = d =>
   liftOf(d).items.length
@@ -50,6 +50,7 @@ const ownBlock = d => {
 };
 function drawMenuList() {
   listFrom ??= mondayOf(todayISO());
+  if (!isFeatureOn(listKind)) listKind = 'all';
   const last = dayAgo(-(listWeeks * 7 - 1), listFrom),
     days = Array.from({ length: listWeeks * 7 }, (_, i) => dayAgo(-i, listFrom)),
     rows = days
@@ -61,7 +62,7 @@ function drawMenuList() {
           ['lift', liftBlock],
           ['jog', jogBlock],
         ]
-          .filter(([k]) => listKind === 'all' || listKind === k)
+          .filter(([k]) => isFeatureOn(k) && (listKind === 'all' || listKind === k))
           .map(([, draw]) => draw(d))
           .join(''),
       ])
@@ -76,11 +77,11 @@ function drawMenuList() {
       'listkind',
       [
         ['all', 'すべて'],
-        ['club', '部活'],
+        ['club', 'チーム練習'],
         ['own', '自主練'],
         ['lift', '筋トレ'],
         ['jog', 'ランニング'],
-      ],
+      ].filter(([k]) => isFeatureOn(k)),
       listKind,
     ),
   );
@@ -124,11 +125,11 @@ function drawMenuList() {
       : '',
   );
 }
-addView('menus', { draw: drawMenuList });
 function openMenuList(kind) {
   listKind = kind;
   listFrom = mondayOf(kind === 'club' ? clubDay : todayISO());
-  showView('menus');
+  activeTabs.view = 'week';
+  showView('view');
 }
 onClick('menulist', openMenuList);
 onClick('listkind', k => {
@@ -145,7 +146,8 @@ onClick('listmove', n => {
 });
 ACTIONS.listprint = () => {
   sheetKind = ['club', 'lift', 'jog'].includes(listKind) ? listKind : listKind === 'own' ? 'menu' : 'all';
+  activeTabs.view = 'sheet';
   showView('view');
 };
 
-fileReady('menulist.js', '2026-12-22i');
+fileReady('menulist.js', '1.0');

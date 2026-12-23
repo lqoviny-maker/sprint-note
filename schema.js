@@ -4,13 +4,24 @@
  *
  * データの形を変えるときは SCHEMA_VERSION を1つ上げ、MIGRATIONS に「前の版 → 次の版」を足す。
  */
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 const MIGRATIONS = {
   // 1 → 2：版の番号がなかったころのデータ。通過タイムの空の項目を落とす
   1: data => {
     for (const r of Object.values(data.records || {}))
       if (isPlainObject(r) && isPlainObject(r.sp))
         r.sp = Object.fromEntries(Object.entries(r.sp).filter(([, t]) => +t > 0));
+    return data;
+  },
+  // 2 → 3：日誌の「きつさ」4段階を、ほかと同じ10段階の「キツさ」にそろえる。走ったコース（位置情報）は持たない
+  2: data => {
+    const scale = { 楽: 2, ふつう: 4, きつい: 7, 限界: 10 };
+    for (const s of Object.values(data.sessions || {}))
+      if (isPlainObject(s)) {
+        s.hard ??= scale[s.rpe] || null;
+        delete s.rpe;
+      }
+    for (const x of Object.values(data.runs || {})) if (isPlainObject(x)) delete x.route;
     return data;
   },
 };
@@ -69,25 +80,6 @@ const asLiftItems = v =>
         .map(s => ({ ...s, w: asNumber(s.w), r: asPositive(s.r) }))
         .filter(s => s.w >= 0 && s.r),
     }));
-const asRunMarks = v =>
-  asObjectList(v)
-    ?.map(x => ({ m: asNumber(x.m), t: asText(x.t) ?? '' }))
-    .filter(x => x.m >= 0);
-const asRunItems = v =>
-  asObjectList(v)
-    ?.map(x => ({ n: asText(x.n) ?? '', sec: asNumber(x.sec) ?? 0 }))
-    .filter(x => x.n && x.sec > 0);
-const asAnalysisResult = v =>
-  isPlainObject(v)
-    ? {
-        ...v,
-        summary: asText(v.summary) ?? '',
-        good: asTextList(v.good) ?? [],
-        issues: asObjectList(v.issues) ?? [],
-        menu: asObjectList(v.menu) ?? [],
-      }
-    : undefined;
-
 /* need：これがないと使えない項目　rest：[直し方, 使えないときの値]（書いていない項目はそのまま残す） */
 const SCHEMA = {
   records: {
@@ -110,7 +102,7 @@ const SCHEMA = {
       sore: [asTextList, []],
       memo: [asText, ''],
       cond: [asText, ''],
-      rpe: [asText, ''],
+      hard: [asPositive, null],
       sleep: [asNumber, null],
     },
   },
@@ -130,11 +122,6 @@ const SCHEMA = {
   runs: {
     need: { date: asDate, km: asPositive, sec: asPositive },
     rest: {
-      walk: [asNumber, 0],
-      rest: [asNumber, 0],
-      marks: [asRunMarks, []],
-      items: [asRunItems, []],
-      route: [asText, ''],
       hard: [asPositive, null],
       text: [asText, ''],
       at: [asNumber, 0],
@@ -158,7 +145,6 @@ const SCHEMA = {
     need: { text: asText },
     rest: { phase: [asText, '全体'], state: [asText, 'now'], at: [asNumber, 0] },
   },
-  analyses: { need: { date: asDate, r: asAnalysisResult }, rest: { phase: [asText, ''], at: [asNumber, 0] } },
   measures: { need: { date: asDate }, rest: { memo: [asText, ''] } },
   stills: {
     need: { date: asDate, img: asText },
@@ -178,32 +164,18 @@ const SCHEMA = {
   },
   sets: { need: { name: asText }, rest: { items: [asMenuItems, []], wd: [asText, ''], memo: [asText, ''] } },
   notes: { need: { date: asDate }, rest: { title: [asText, ''], text: [asText, ''] } },
-  plans: {
-    need: { days: v => asObjectList(v)?.map(d => ({ ...d, items: asMenuItems(d.items) ?? [] })) },
-    rest: { note: [asText, ''] },
-  },
   check: { need: { items: asObjectList }, rest: {} },
-  team: {
-    need: {
-      menu: asText,
-      date: asDate,
-      rows: v => asObjectList(v)?.map(r => ({ ...r, t: asNumberList(r.t) ?? [] })),
-    },
-    rest: {},
-  },
-  tvids: { need: { name: asText, date: asDate, url: asText }, rest: {} },
   settings: {
     rest: {
       dists: [asTextList],
       tags: [asTextList],
       care: [asTextList],
       helpX: [asTextList],
-      skX: [asTextList],
+      off: [asTextList],
       clubGroups: [asTextList],
       liftNames: [asTextList],
       reasons: [asTextList],
       skies: [asTextList],
-      jogItems: [asObjectList],
       clubSeasons: [asTextList],
       clubThemes: [asTextList],
       rests: [asNumberList],
@@ -255,4 +227,4 @@ function migrateData(data, version) {
   return data;
 }
 
-fileReady('schema.js', '2026-12-22k');
+fileReady('schema.js', '1.0');

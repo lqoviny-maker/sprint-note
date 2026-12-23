@@ -1,6 +1,6 @@
 'use strict';
 /* records.js
- * 記録：すぐ記録、線グラフ、区間、しぼりこみ、練習量、計算、チーム
+ * 記録：すぐ記録、線グラフ、区間、しぼりこみ、練習量、計算
  */
 /* ---- 記録 ---- */
 const ensureValidEvent = () => {
@@ -43,11 +43,9 @@ const recordDetails = r =>
         Object.entries(r.sp)
           .map(([d, t]) => d + 'm ' + (+t).toFixed(2))
           .join('・'),
-    r.rt && '反応 ' + r.rt.toFixed(3),
     r.gear,
     r.place,
     r.sky,
-    r.temp != null && r.temp + '℃',
   ]
     .filter(Boolean)
     .join('　');
@@ -171,16 +169,7 @@ function drawBestHistory(l) {
   );
 }
 const bestRecord = l => l.filter(isLegalWind).reduce((m, r) => (!m || isBetter(r, m) ? r : m), null);
-const eventList = () => {
-  const m = store.settings.main,
-    l = m?.dists;
-  if (!l) return ['30', '60', '80', '100'];
-  if (m.d80 || l.includes('80')) return l;
-  const i = l.findIndex(d => +d > 80),
-    q = [...l];
-  q.splice(i < 0 ? q.length : i, 0, '80');
-  return q;
-};
+const eventList = () => store.settings.main?.dists || ['60', '100', '200', '400'];
 const EVENT_EDIT_BUTTON =
   '<button type="button" data-act="dists" aria-label="距離や種目を追加・削除">＋ −</button>';
 const customEvents = () => store.settings.main?.evs || {};
@@ -193,7 +182,7 @@ function setCurrentEvent(d) {
   currentEvent = d;
   selectedRecordId = null;
   try {
-    localStorage.setItem('sprint-dist', d);
+    localStorage.setItem(APP_KEY + '-dist', d);
   } catch (err) {
     logError('setDist', err);
   }
@@ -206,9 +195,9 @@ async function addQuickRecords(txt, date, memo) {
     .filter(Boolean)
     .map(Number)
     .filter(t => t > 0 && t < 1e5);
-  if (!v.length) return (showToast('数字を入れてください（例 7.50）'), false);
+  if (!v.length) return (showToast('数字を入れてください（例 11.50）'), false);
   if (isRunEvent(currentEvent) && v.some(t => t < 1 || t >= 6000))
-    return (showToast('タイムは秒で入れてください（例 7.50）'), false);
+    return (showToast('タイムは秒で入れてください（例 11.50）'), false);
   const l = currentRecords(),
     b = bestRecord(l),
     how = l.at(-1)?.how || '手動';
@@ -246,7 +235,7 @@ function drawRecords() {
       )
       .join('') + EVENT_EDIT_BUTTON,
   );
-  byId('rqt').placeholder = isRunEvent(currentEvent) ? '7.50' : eventUnit(currentEvent) || '数値';
+  byId('rqt').placeholder = isRunEvent(currentEvent) ? '11.50' : eventUnit(currentEvent) || '数値';
   if (!byId('rqd').value) byId('rqd').value = todayISO();
   const l = filteredRecords(),
     b = bestRecord(l),
@@ -493,11 +482,11 @@ function drawVolume() {
     msg = [];
   if (av > 0 && cur.全力 > av * 1.5 && cur.全力 >= 200)
     msg.push(
-      `全力で走った距離が、これまでの週の平均（${Math.round(av)}m）の${(cur.全力 / av).toFixed(1)}倍です。急に増えると体に負担がかかります。次の練習は本数を減らすか、休む日を入れましょう。`,
+      `全力で走った距離が、これまでの週の平均（${Math.round(av)}m）の${(cur.全力 / av).toFixed(1)}倍です。急に増えているので、疲れが残っていないか気をつけてください。`,
     );
   if (dd <= 14)
     msg.push(
-      `${m0.name}まであと${dd}日です。${dd <= 3 ? '新しいことはせず、短い距離を少ない本数だけにして疲れを残さないようにしましょう。' : '本数を少しずつ減らし、1本ごとの速さは落とさないようにしましょう。'}`,
+      `${m0.name}まで${dd ? `あと${dd}日です` : '、今日が当日です'}。疲れを残さない量になっているか確かめましょう。`,
     );
   const mx = Math.max(1, ...W.map(w => w.全力 + w.テンポ + w.ドリル)),
     C = [
@@ -554,7 +543,8 @@ function drawVolume() {
 /* ---- 計算 ---- */
 const figuresHtml = a =>
   `<div class="nums">${a.map(x => `<div>${x[0]}<b>${x[1]}</b>${x[2] || ''}</div>`).join('')}</div>`;
-const windCorrected = (t, w, H) => t * (1.027 - 0.027 * Math.exp(-0.000125 * H) * (1 - (w * t) / 100) ** 2);
+/* 平地（標高0m）として計算する */
+const windCorrected = (t, w) => t * (1.027 - 0.027 * (1 - (w * t) / 100) ** 2);
 byId('f-st').oninput = () => {
   const d = +byId('x-d').value,
     t = parseNumber(byId('x-t').value),
@@ -570,138 +560,30 @@ byId('f-st').oninput = () => {
       : '',
   );
 };
-byId('f-sp').oninput = () => {
-  const a = parseNumber(byId('y-a').value),
-    b = parseNumber(byId('y-b').value),
-    c = parseNumber(byId('y-c').value);
-  if (!(a > 0 && b > a && c > b)) {
-    setHtml(byId('y-o'), '');
-    byId('y-s').hidden = true;
-    return;
-  }
-  byId('y-s').hidden = false;
-  const v = [30 / a, 30 / (b - a), 40 / (c - b)],
-    q = [
-      [0.37, a / c, '加速タイプ', '前半で稼げています。30m以降の接地とリラックスが次の伸びしろです。'],
-      [0.265, (b - a) / c, '最高速タイプ', '中盤の速さが武器です。最初の30mの押しを磨くと生きます。'],
-      [
-        0.365,
-        (c - b) / c,
-        '後半維持タイプ',
-        '後半の落ち込みが小さい走りです。加速と最高速度の底上げが次の課題です。',
-      ],
-    ]
-      .map(x => [(x[0] - x[1]) / x[0], x[2], x[3]])
-      .sort((x, y) => y[0] - x[0])[0];
-  setHtml(
-    byId('y-o'),
-    figuresHtml([
-      ['0〜30m', v[0].toFixed(2), 'm/s'],
-      ['30〜60m', v[1].toFixed(2), 'm/s'],
-      ['60〜100m', v[2].toFixed(2), 'm/s'],
-      ['後半の維持率', ((v[2] / v[1]) * 100).toFixed(0), '%'],
-    ]) +
-      `<h3>${q[0] < 0.012 ? 'バランス型' : q[1]}</h3><p>${q[0] < 0.012 ? '区間ごとの偏りが小さい走りです。' : q[2]}</p><p class="s">区間の時間配分（37%・26.5%・36.5%）と比べた、このアプリ独自の簡易な目安です。</p>`,
-  );
-};
 byId('f-w').oninput = () => {
   const t = parseNumber(byId('z-t').value),
-    w = parseNumber(byId('z-w').value),
-    H = parseNumber(byId('z-h').value) || 0;
+    w = parseNumber(byId('z-w').value);
   if (!(t > 8 && t < 25 && Math.abs(w) <= 10)) {
     setHtml(byId('z-o'), '');
     return;
   }
-  const z = windCorrected(t, w, H);
+  const z = windCorrected(t, w);
   let x = z;
-  for (let i = 0; i < 40; i++) x += z - windCorrected(x, 2, 0);
+  for (let i = 0; i < 40; i++) x += z - windCorrected(x, 2);
   setHtml(
     byId('z-o'),
     figuresHtml([
-      ['無風・平地なら 約', z.toFixed(2), '秒'],
+      ['無風なら 約', z.toFixed(2), '秒'],
       ['追い風2.0m なら 約', x.toFixed(2), '秒'],
     ]) + (w > 2 ? '<p class="s">追い風が2.0m/sを超えるので、公認記録ではなく追い風参考です。</p>' : ''),
   );
 };
 document.querySelectorAll('#p-rec-calc form').forEach(f => (f.onsubmit = e => e.preventDefault()));
-/* ---- チーム ---- */
-function drawTeam() {
-  document.querySelector('.tw').hidden = isReadOnly;
-  const l = listDocs('team')
-    .sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at)
-    .slice(0, 60);
-  setHtml(
-    byId('team'),
-    l.length
-      ? l
-          .map(
-            t =>
-              `<details class="item"><summary>${formatDate(t.date)}　${escapeHtml(t.menu)}（${t.rows.length}人）</summary>${[
-                ...t.rows,
-              ]
-                .sort((a, b) => Math.min(...a.t) - Math.min(...b.t))
-                .map(
-                  r =>
-                    `<div class="item row sp"><b>${escapeHtml(r.n)}</b><span class="times">${r.t.map(x => (+x).toFixed(2)).join(' / ')}</span></div>`,
-                )
-                .join(
-                  '',
-                )}${isReadOnly ? '' : `<span class="nw"><button class="txt" data-edit="team/${t.id}">編集</button><button class="txt" data-remove="team/${t.id}">削除</button></span>`}</details>`,
-          )
-          .join('')
-      : '<p class="empty">まだありません。</p>',
-  );
-  const v = listDocs('tvids').sort((a, b) => b.date.localeCompare(a.date));
-  setHtml(
-    byId('tvs'),
-    v.length
-      ? v
-          .map(
-            x =>
-              `<div class="item row sp"><span>${/^https:\/\//.test(x.url) ? `<a href="${escapeHtml(x.url)}">${escapeHtml(x.name)}</a>` : escapeHtml(x.name)}<br><span class="s">${formatDate(x.date)}</span></span>${isReadOnly ? '' : `<span class="nw"><button class="txt" data-edit="tvids/${x.id}">編集</button><button class="txt" data-remove="tvids/${x.id}">削除</button></span>`}</div>`,
-          )
-          .join('')
-      : '<p class="empty">YouTubeの限定公開などのリンクをまとめられます。</p>',
-  );
-}
-const parseTeamRows = v => {
-  const bad = [],
-    rows = v
-      .normalize('NFKC')
-      .split('\n')
-      .map(x => x.trim())
-      .filter(Boolean)
-      .flatMap(x => {
-        const m = x.match(/^(.+?)[\s,:、]+((?:\d+(?:\.\d+)?[\s,/、]*)+)$/);
-        if (!m) {
-          bad.push(x);
-          return [];
-        }
-        return [
-          {
-            n: m[1],
-            t: m[2]
-              .split(/[^\d.]+/)
-              .filter(Boolean)
-              .map(Number),
-          },
-        ];
-      });
-  return { bad, rows };
-};
-ACTIONS.spsave = () =>
-  openEditor('records', null, {
-    dist: '100',
-    time: parseNumber(byId('y-c').value),
-    sp: { 30: parseNumber(byId('y-a').value), 60: parseNumber(byId('y-b').value) },
-  });
-
 addView('rec', {
   tabs: [
     ['me', '記録', drawRecords],
     ['vol', '練習量', drawVolume],
     ['calc', '計算'],
-    ['team', 'チーム', drawTeam],
   ],
   draw() {
     byId('hero-me').hidden = activeTabs.rec !== 'me';
@@ -732,4 +614,4 @@ onSubmit('rqf', async () => {
   render();
 });
 
-fileReady('records.js', '2026-12-22j');
+fileReady('records.js', '1.0');

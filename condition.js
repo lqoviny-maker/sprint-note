@@ -1,6 +1,6 @@
 'use strict';
 /* condition.js
- * 調子と体：調子の警告、張りのマップ、ストレッチ
+ * 調子と体：調子の知らせ、張りのマップ、ストレッチ
  */
 const OLD_SORE_NAMES = ['もも裏', 'もも前', 'ふくらはぎ', 'すね', '股関節', 'お尻', '腰', '足首'];
 const BODY_PARTS = {
@@ -40,7 +40,7 @@ const conditionHtml = (d, s) =>
       '',
     )}</div>${conditionName(s.cond) === '悪い' ? `<p class="s" style="margin:10px 0 6px">思い当たること（押すだけ）</p><div class="seg">${[...new Set([...badReasons(), ...s.why])].map(w => `<button type="button" data-why="${d}/${w}" aria-pressed="${s.why.includes(w)}">${w}</button>`).join('')}<button type="button" class="txt" data-act="reasons">言葉を編集</button></div>` : ''}`;
 const badReasons = () => store.settings.main?.reasons || BAD_REASONS;
-/* 調子が悪い日が続いたときの見直しメッセージ */
+/* 調子が悪い日が続いたときの、短い知らせ。練習の中身までは指示しない */
 function conditionAlertHtml() {
   const T = todayISO(),
     from = dayAgo(14),
@@ -48,74 +48,11 @@ function conditionAlertHtml() {
       .filter(d => d <= T && d >= from && store.sessions[d].cond)
       .sort()
       .reverse(),
-    bad = d => conditionName(store.sessions[d].cond) === '悪い';
-  let n = 0;
-  while (n < D.length && bad(D[n])) n++;
+    ok = D.findIndex(d => conditionName(store.sessions[d].cond) !== '悪い'),
+    n = ok < 0 ? D.length : ok;
   if (n < 2 || store.settings.main?.alX === T + n) return '';
-  const B = D.slice(0, n).map(sessionOf),
-    why = new Set(B.flatMap(s => s.why)),
-    so = [...new Set(B.flatMap(s => Object.keys(s.body)))],
-    mx = Math.max(0, ...B.flatMap(s => Object.values(s.body))),
-    cu = listDocs('cues').filter(c => c.state !== 'done'),
-    W = dayAgo(6),
-    // 日誌・部活・筋トレを合わせて、練習した日を数える
-    wk = [
-      ...new Set([...Object.keys(store.sessions), ...Object.keys(store.club), ...liftDays(), ...jogDays()]),
-    ].filter(
-      d =>
-        d >= W &&
-        d <= T &&
-        (sessionOf(d).items.length ||
-          (store.club[d] && !store.club[d].off) ||
-          liftDays().includes(d) ||
-          jogDays().includes(d)),
-    ),
-    hard = wk.filter(
-      d =>
-        ['きつい', '限界'].includes(sessionOf(d).rpe) ||
-        store.club[d]?.hard >= 7 ||
-        jogList().some(r => r.date === d && r.hard >= 7),
-    ).length,
-    sl = a => a.map(s => s.sleep).filter(x => x > 0),
-    sb = sl(B),
-    sg = sl(
-      Object.keys(store.sessions)
-        .filter(d => conditionName(store.sessions[d].cond) === '良い')
-        .map(sessionOf),
-    ),
-    hi = n >= 3;
-  const body = so.length
-    ? `「${so
-        .slice(0, 3)
-        .map(k => BODY_PARTS[k])
-        .join(
-          '」「',
-        )}」に張りの記録があります。今日は全力走を避け、軽いジョグとストレッチで動きを確かめましょう。`
-    : 'まず力みを抜くこと。流しを7割くらいで走り、姿勢と接地だけを確かめましょう。';
-  const cue =
-    cu.length > 2
-      ? `意識が${cu.length}個あります。調子が戻るまで1つに絞りましょう。`
-      : cu.length
-        ? `「${cu[0].text}」だけに集中しましょう。できたかどうかより、感覚の違いに気づければ十分です。`
-        : '「肩の力を抜く」のような、簡単な意識を1つだけ決めましょう。';
-  const hb =
-    [
-      why.has('寝不足') && '寝る時間を今日だけでも早めてみましょう。',
-      why.has('食事が少なめ') && '練習の前後に食べる時間を先に決めておきましょう。',
-      why.has('疲れ・忙しい') && '予定が詰まっている日は、休むのも練習のうちです。',
-      why.has('気持ちが乗らない') && '短く終わる練習にして、できたことを1つ書き残しましょう。',
-      sb.length &&
-        sg.length &&
-        average(sb) < average(sg) - 0.4 &&
-        `調子が良い日の睡眠は平均${average(sg).toFixed(1)}時間、最近は${average(sb).toFixed(1)}時間です。`,
-    ]
-      .filter(Boolean)
-      .join('') || '睡眠、食事、水分、休む日を、調子が良かった日と比べてみましょう。';
-  const mn = wk.length
-    ? `この7日で練習が${wk.length}回${hard ? `、そのうち${hard}回が「きつい」以上` : ''}です。${hard >= 2 || wk.length >= 5 ? '休む日を1日入れるか、本数を減らしましょう。' : 'きつい日が続いていないか、メニューの順番を見直しましょう。'}`
-    : '再開は、普段の半分くらいの量から始めましょう。';
-  const td = sessionOf(T).items.some(m => !m.done);
-  return `<div class="al ${hi ? 'hi' : ''}" role="status"><h2>${hi ? '警告' : '注意'}：調子が悪い日が${n}回続いています</h2><dl class="m0"><dt>体の使い方</dt><dd>${escapeHtml(body)}</dd><dt>意識</dt><dd>${escapeHtml(cue)}</dd><dt>行動習慣</dt><dd>${escapeHtml(hb)}</dd><dt>練習メニュー</dt><dd>${escapeHtml(mn)}</dd></dl>${n >= 5 || mx >= 4 ? '<p style="margin:10px 0 0;font-weight:700">長く続くときや痛みがあるときは、無理をせず指導者や医療機関に相談してください。</p>' : ''}<div class="row up14">${td ? '<button data-act="light">今日のメニューを軽くする</button>' : ''}<button data-open="menu/table">メニュー表を見直す</button><button data-open="menu/cue">意識を見直す</button><button data-alertclose="${T + n}">今日は閉じる</button></div></div>`;
+  const pain = Math.max(0, ...D.slice(0, n).flatMap(d => Object.values(sessionOf(d).body)));
+  return `<div class="al ${n >= 3 ? 'hi' : ''}" role="status"><h2>調子が悪い日が${n}回続いています</h2><p class="m0">疲れがたまっているかもしれません。休養も検討してください。</p>${n >= 5 || pain >= 4 ? '<p style="margin:10px 0 0;font-weight:700">長く続くときや痛みがあるときは、無理をせず指導者や医療機関に相談してください。</p>' : ''}<div class="row up14"><button data-alertclose="${T + n}">今日は閉じる</button></div></div>`;
 }
 const careParts = () => store.settings.main?.care || DEFAULT_CARE_PARTS;
 /* 体のマップ */
@@ -293,13 +230,13 @@ function drawInsights() {
     const n = l.filter(s => s.body[k]).length;
     if (n >= 3)
       o.push(
-        `注意：直近${l.length}回の記録のうち${n}回で「${x}」に張りがあります。全力走を減らすか休む日を入れてください。`,
+        `注意：直近${l.length}回の記録のうち${n}回で「${x}」に張りがあります。休む日を入れることも考えてください。`,
       );
   });
   Object.entries(sessionOf(currentDay).body).forEach(([k, v]) => {
     if (v >= 4)
       o.push(
-        `「${BODY_PARTS[k]}」が強さ${v}です。この日の全力走は避け、続くようなら医療機関やトレーナーに相談してください。`,
+        `「${BODY_PARTS[k]}」が強さ${v}です。無理をせず、続くようなら医療機関やトレーナーに相談してください。`,
       );
   });
   const r = currentRecords(),
@@ -314,18 +251,6 @@ function drawInsights() {
     );
   setHtml(byId('insight'), o.map(t => `<p class="warn">${t}</p>`).join(''));
 }
-ACTIONS.light = () =>
-  deleteWithUndo(
-    () =>
-      updateSession(todayISO(), {
-        items: sessionOf(todayISO()).items.map(m => {
-          if (m.done) return m;
-          const e = effectiveSets(m);
-          return { ...m, n: Math.max(1, Math.ceil(e.n * 0.6)), r: e.r + 60 };
-        }),
-      }),
-    '本数を減らし、レストを1分延ばしました',
-  );
 function drawConditionAlert() {
   const html = conditionAlertHtml();
   document.querySelectorAll('[data-alertbox]').forEach(e => setHtml(e, html));
@@ -351,4 +276,4 @@ onClick('care', name => {
   drawCare();
 });
 
-fileReady('condition.js', '2026-12-22j');
+fileReady('condition.js', '1.0');

@@ -3,70 +3,25 @@
  * 全体のまとめ：今日の画面、日記、画面の切り替え、起動
  */
 async function startApp() {
-  let u = null;
   try {
-    if (window.claude?.use) {
-      [cloudDb, u] = await Promise.all([claude.use('db'), claude.use('user')]);
-      userId = u ? await u.id() : null;
-      if (u && (await u.can('data.write')) === false) {
-        isReadOnly = true;
-        byId('t-ro').hidden = false;
-      }
-    }
+    await loadLocal();
   } catch (err) {
     logError('boot', err);
   }
-  if (!userId) {
-    try {
-      await loadLocal();
-    } catch (err) {
-      logError('boot', err);
-    }
-    byId('note').textContent =
-      'この画面ではアカウントに保存できません。記録はこの端末のブラウザにだけ残ります。';
-    byId('note').hidden = IS_STANDALONE;
-    booted = true;
-    applyLook(store.settings.main?.look);
-    render();
-    if (!cloudDb) return;
-  }
   booted = true;
-  const cs = Object.keys(store).filter(usesCloud),
-    left = new Set(cs),
-    slow = setTimeout(() => {
-      byId('note').textContent = '保存データにまだつながりません。通信を確認してください。';
-      byId('note').hidden = false;
-    }, 10000);
-  for (const c of cs)
-    cloudCollection(c).onSnapshot(
-      q => {
-        const { good, bad } = normalizeCollection(c, Object.fromEntries(q.docs.map(d => [d.id, d.data()])));
-        store[c] = good;
-        if (bad) logError('データの形', c + '：' + bad + '件を表示できません');
-        if (c === 'settings' || (c === 'looks' && store.settings.main)) applyLook(store.settings.main?.look);
-        if (!q.metadata.fromCache) {
-          storeReady[c] = true;
-          left.delete(c);
-          if (!left.size) {
-            clearTimeout(slow);
-            if (userId) byId('note').hidden = true;
-          }
-        }
-        render();
-      },
-      () => {
-        byId('note').textContent = '保存データとの接続が切れました。ページを開き直してください。';
-        byId('note').hidden = false;
-      },
-    );
+  applyLook(store.settings.main?.look);
+  render();
 }
+/* 最初に出すのは、よく使うものだけ。チーム練習・筋トレ・ランニングは、使い始めると出る */
 const homeCards = () => {
-  const c = (store.settings.main?.home || []).filter(x => HOME_CARDS[x.k]);
-  const M = ['cond', 'quick', 'club', 'pb', 'meet', 'menu', 'lift', 'jog', 'body', 'cue']
-      .filter(k => !c.some(x => x.k === k))
-      .map(k => ({ k, on: true })),
-    q = k => k.k === 'cond' || k.k === 'quick';
-  return [...M.filter(q), ...c, ...M.filter(k => !q(k))];
+  const usable = x => HOME_CARDS[x.k] && isFeatureOn(x.k),
+    saved = (store.settings.main?.home || []).filter(usable),
+    missing = ['cond', 'quick', 'pb', 'menu', 'meet', 'club', 'lift', 'jog', 'body', 'cue']
+      .filter(k => !saved.some(x => x.k === k))
+      .map(k => ({ k, on: k !== 'body' && k !== 'cue' }))
+      .filter(usable),
+    first = x => x.k === 'cond' || x.k === 'quick';
+  return [...missing.filter(first), ...saved, ...missing.filter(x => !first(x))];
 };
 let quickInputValue = '',
   diaryFilter = 'all',
@@ -109,16 +64,16 @@ function drawHome() {
         )
         .join(
           '',
-        )}${EVENT_EDIT_BUTTON}</div><div class="qk"><input id="hq" inputmode="decimal" placeholder="${isRunEvent(currentEvent) ? '7.50' : escapeHtml(eventUnit(currentEvent) || '数値')}" aria-label="${escapeHtml(eventName(currentEvent))}の記録" autocomplete="off" value="${escapeHtml(quickInputValue)}"><button class="go">記録</button></div></form>`,
+        )}${EVENT_EDIT_BUTTON}</div><div class="qk"><input id="hq" inputmode="decimal" placeholder="${isRunEvent(currentEvent) ? '11.50' : escapeHtml(eventUnit(currentEvent) || '数値')}" aria-label="${escapeHtml(eventName(currentEvent))}の記録" autocomplete="off" value="${escapeHtml(quickInputValue)}"><button class="go">記録</button></div></form>`,
     pb: () =>
       `<button class="card red w" data-open="rec/me"><span class="row sp"><span><span class="s">${escapeHtml(eventName(currentEvent))} 自己ベスト</span><span class="n" style="font-size:64px">${b ? b.time.toFixed(2) : '--'}</span><span class="s">${!b ? 'まだ記録がありません' : g ? (isGoalReached(b, g) ? '目標達成' : '目標まで あと' + Math.abs(b.time - g).toFixed(2) + eventUnit(currentEvent)) : 'グラフを見る'}</span>${b && g && goalPaceText(b, g) ? `<span class="s block">${escapeHtml(goalPaceText(b, g))}</span>` : ''}</span>${spark(l.slice(-12), b)}</span></button>`,
     meet: () =>
-      `<button class="card" data-open="meet/day"><span class="s">${m ? escapeHtml(m.name) : '次の試合'}</span><span class="n">${m ? (daysLeft(m) ? daysLeft(m) + '<span style="font-size:18px"> 日</span>' : '今日') : '--'}</span></button>`,
+      `<button class="card w" data-open="meet/day"><span class="s">${m ? escapeHtml(m.name) : '次の試合'}</span><span class="n">${m ? (daysLeft(m) ? daysLeft(m) + '<span style="font-size:18px"> 日</span>' : '今日') : '--'}</span></button>`,
     club: clubCardHtml,
     lift: liftHomeHtml,
     jog: jogHomeHtml,
     body: () =>
-      `<button class="card" data-open="menu/care"><span class="s">体の張り</span><b style="display:block;font-size:18px;margin-top:6px">${so.join('、') || '記録なし'}</b></button>`,
+      `<button class="card w" data-open="menu/body"><span class="s">体の張り</span><b style="display:block;font-size:18px;margin-top:6px">${so.join('、') || '記録なし'}</b></button>`,
     menu: () =>
       `<div class="card w"><div class="row sp"><b><span class="tag own">自主練</span> 今日のメニュー</b><button class="txt" data-open="menu/log">${own.length ? own.filter(([x]) => x.done).length + ' / ' + own.length + '　開く' : '開く'}</button></div>${own.length ? '<button class="go" data-run="own" style="width:100%;margin-block:8px">練習を始める</button>' : ''}${own.map(([x, i]) => `<label class="chk" style="padding:8px 0"><input type="checkbox" data-menucheck="${i}" ${x.done ? 'checked' : ''}><span class="${x.done ? 'done' : ''} m0"><b>${escapeHtml(x.name)}</b><br>${escapeHtml(x.times?.length ? itemTimesText(x) : x.detail)}</span></label>`).join('') || `<p class="s">まだ決まっていません。</p>${suggestedSetButtons(t)} <button class="up10" data-act="pick">＋ メニュー</button>`}</div>`,
     cue: () =>
@@ -159,7 +114,7 @@ function drawDiary() {
         s.cond && '調子 ' + conditionName(s.cond),
         s.why.length && s.why.join('・'),
         s.sleep && '睡眠' + s.sleep + '時間',
-        s.rpe,
+        s.hard && 'キツさ ' + s.hard,
         so.length && '張り：' + so.join('・'),
       ].filter(Boolean);
     const own = ownItems(d);
@@ -167,7 +122,7 @@ function drawDiary() {
     add(
       d,
       'menu',
-      `<button class="ev" data-day="${escapeHtml(d)}">${own.length ? '<span class="tag own">自主練</span><br>' : ''}${own.map(m => `<b>${escapeHtml(m.name)}</b>　<span class="s">${escapeHtml(m.detail)}</span>${m.times?.length ? `<span class="n">${itemTimesText(m)}</span>` : '<br>'}`).join('')}${s.tags.map(t => `<span class="tag">${escapeHtml(t)}</span> `).join('')}${s.memo ? `<span class="block">${escapeHtml(s.memo)}</span>` : ''}${c.length ? `<span class="s">${escapeHtml(c.join('　'))}</span>` : ''}${s.ai ? `<span class="s block">AI：${escapeHtml(s.ai)}</span>` : ''}</button>`,
+      `<button class="ev" data-day="${escapeHtml(d)}">${own.length ? '<span class="tag own">自主練</span><br>' : ''}${own.map(m => `<b>${escapeHtml(m.name)}</b>　<span class="s">${escapeHtml(m.detail)}</span>${m.times?.length ? `<span class="n">${itemTimesText(m)}</span>` : '<br>'}`).join('')}${s.tags.map(t => `<span class="tag">${escapeHtml(t)}</span> `).join('')}${s.memo ? `<span class="block">${escapeHtml(s.memo)}</span>` : ''}${c.length ? `<span class="s">${escapeHtml(c.join('　'))}</span>` : ''}</button>`,
     );
   }
   jogList().forEach(r =>
@@ -189,7 +144,7 @@ function drawDiary() {
     add(
       d,
       'menu',
-      `<button class="ev" data-clubopen="${escapeHtml(d)}"><span class="tag club">部活</span>${c.hard ? `　<span class="s">キツさ ${c.hard}</span>` : ''}${clubText(c)}${sessionOf(
+      `<button class="ev" data-clubopen="${escapeHtml(d)}"><span class="tag club">チーム練習</span>${c.hard ? `　<span class="s">キツさ ${c.hard}</span>` : ''}${clubText(c)}${sessionOf(
         d,
       )
         .items.filter(m => m.src === 'club' && m.times?.length)
@@ -212,24 +167,17 @@ function drawDiary() {
       `<button class="ev ${p ? 'pb' : ''}" data-edit="records/${r.id}"><span class="s">${escapeHtml(eventName(r.dist))}${p ? '　自己ベスト' : ''}　${escapeHtml(r.how)}${isLegalWind(r) ? '' : '　追い風参考'}${r.meet ? '　' + escapeHtml(r.meet) : ''}</span><span class="n">${r.time.toFixed(2)}${isRunEvent(r.dist) ? '' : escapeHtml(eventUnit(r.dist))}</span>${escapeHtml(r.memo)}</button>`,
     );
   });
-  listDocs('analyses').forEach(a =>
-    add(
-      a.date,
-      'ai',
-      `<button class="ev" data-analysis="${a.id}"><b>走りの分析</b>　<span class="s">${escapeHtml(a.phase)}</span><br>${escapeHtml(a.r.summary)}${a.r.issues[0] ? `<span class="s block">次の意識：${escapeHtml(a.r.issues[0].cue)}</span>` : ''}</button>`,
-    ),
-  );
   listDocs('measures').forEach(m =>
     add(
       m.date,
-      'ai',
+      'video',
       `<button class="ev" data-edit="measures/${m.id}"><b>動画の計測</b><span class="n">${[m.ct && '接地 ' + m.ct.toFixed(3), m.pitch && 'ピッチ ' + m.pitch.toFixed(2), m.stride && m.stride.toFixed(2) + 'm'].filter(Boolean).join('　')}</span>${escapeHtml(m.memo)}</button>`,
     ),
   );
   listDocs('stills').forEach(x =>
     add(
       x.date,
-      'ai',
+      'video',
       `<button class="ev" data-still="${x.id}"><b>${escapeHtml(x.phase || '走りの場面')}</b>${x.memo ? `<br>${escapeHtml(x.memo)}` : ''}<img src="${safeImageUrl(x.img)}" alt=""></button>`,
     ),
   );
@@ -255,7 +203,7 @@ function drawDiary() {
       ['all', 'すべて'],
       ['menu', '練習'],
       ['rec', '記録'],
-      ['ai', '動画'],
+      ['video', '動画'],
       ['note', 'メモ'],
     ]
       .map(x => `<button data-diaryfilter="${x[0]}" aria-pressed="${diaryFilter === x[0]}">${x[1]}</button>`)
@@ -315,7 +263,7 @@ setHtml(
 function showView(v, keepDay) {
   if (v !== currentView) {
     VIEWS[currentView].leave?.();
-    if (!['set', 'view', 'menus'].includes(currentView)) previousView = currentView;
+    if (!['set', 'view'].includes(currentView)) previousView = currentView;
   }
   currentView = v;
   if (!keepDay) currentDay = todayISO();
@@ -344,15 +292,18 @@ function render() {
     view.tabs?.find(([k]) => k === activeTabs[currentView])[2]?.();
     drawConditionAlert();
     if (workout) drawWorkout();
-    drawJogScreen();
     syncRaceClock();
   } catch (err) {
     logError('表示（' + currentView + '）', err);
-    showToast('うまく表示できない所があります。設定の「不具合の記録」を送ってください');
+    showToast('うまく表示できない所があります。設定の「不具合の記録」に残しました');
   }
 }
 addView('home', { draw: drawHome });
-addView('more', {});
+addView('more', {
+  draw() {
+    document.querySelectorAll('[data-needs]').forEach(b => (b.hidden = !isFeatureOn(b.dataset.needs)));
+  },
+});
 onClick('go', v => showView(v));
 onClick('open', v => {
   const [view, tab] = v.split('/');
@@ -390,7 +341,7 @@ onSubmit('hqf', async () => {
 
 /* 裏で新しい版が届いたとき、記録の途中でなければ反映を勧める */
 window.offerReload = () => {
-  if (workout || timer || jogRunning() || jogScreen) return;
+  if (workout || timer) return;
   showToast('新しい版が届きました');
   clearTimeout(toastTimer);
   const b = document.createElement('button');
@@ -411,14 +362,13 @@ ACTIONS.files = () =>
 /* ---- 起動 ---- */
 let started = false;
 try {
-  applyLook(localStorage.getItem('sprint-look'));
+  applyLook(localStorage.getItem(APP_KEY + '-look'));
 } catch (err) {
   logError('render', err);
   applyLook();
 }
-if (IS_STANDALONE) byId('t-sh').textContent = '入力した内容は、この端末の中だけに保存されます。';
 try {
-  const d = localStorage.getItem('sprint-dist');
+  const d = localStorage.getItem(APP_KEY + '-dist');
   if (d) currentEvent = d;
 } catch (err) {
   logError('render', err);
@@ -427,16 +377,4 @@ started = true;
 startTasks.forEach(fn => fn());
 showView('home');
 startApp();
-(async () => {
-  try {
-    askClaude = window.claude?.use ? await claude.use('sample') : null;
-    claudeLimits = askClaude ? await askClaude.limits() : null;
-    claudeDownloads = window.claude?.use ? await claude.use('downloads') : null;
-  } catch (err) {
-    logError('render', err);
-  }
-  if (currentView === 'ai') drawAnalyses();
-  if (currentView === 'menu') render();
-})();
-
-fileReady('app.js', '2026-12-23a');
+fileReady('app.js', '1.0');

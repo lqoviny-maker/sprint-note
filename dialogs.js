@@ -115,7 +115,7 @@ const EDITORS = {
   records: {
     t: 'タイム',
     f: () => [
-      ['time', 'タイム・数値', 'num', '7.50'],
+      ['time', 'タイム・数値', 'num', '11.50'],
       ['dist', '種目', 'sel', [...new Set([...eventList(), currentEvent])].map(d => [d, eventName(d)])],
       ['date', '日付', 'date'],
       ['how', '計測', 'sel', ['手動', '電動']],
@@ -151,8 +151,6 @@ const EDITORS = {
           ),
         ],
       ],
-      ['temp', '気温（℃）', 'num', '18'],
-      ['rt', '反応時間（秒）', 'num', '0.150'],
     ],
     d: () => ({ dist: currentEvent, date: todayISO(), how: '手動' }),
     n: v => {
@@ -161,23 +159,18 @@ const EDITORS = {
         p = [
           [30, parseNumber(v.s3)],
           [60, parseNumber(v.s6)],
-        ].filter(x => x[1] > 0),
-        T_ = parseNumber(v.temp),
-        rt = parseNumber(v.rt);
-      if (!(t > 0 && t < 1e5) || (isRunEvent(v.dist) && t >= 6000)) return '数字で入れてください（例 7.50）';
+        ].filter(x => x[1] > 0);
+      if (!(t > 0 && t < 1e5) || (isRunEvent(v.dist) && t >= 6000)) return '数字で入れてください（例 11.50）';
       if (!v.date) return '日付を入れてください';
       if (p.length && !isRunEvent(v.dist)) return '通過タイムは走る種目だけに入れられます';
       if (p.some(([d, x], i) => d >= +v.dist || x >= t || (i && x <= p[i - 1][1])))
         return '通過タイムは、距離の順に、ゴールより小さい数字で入れてください';
-      if (v.rt && !(rt >= 0 && rt < 2)) return '反応時間は 0.150 のように入れてください';
       const { s3, s6, ...o } = v;
       return {
         ...o,
         time: Math.round(t * 100) / 100,
         wind: isNaN(w) ? null : w,
         sp: Object.fromEntries(p),
-        temp: isNaN(T_) ? null : T_,
-        rt: rt > 0 ? rt : null,
       };
     },
     v: r => ({ ...r, time: r.time?.toFixed?.(2) ?? '', s3: r.sp?.[30] ?? '', s6: r.sp?.[60] ?? '' }),
@@ -302,14 +295,6 @@ const EDITORS = {
     ],
     n: v => requireField(v, 'date', '日付') || v,
   },
-  analyses: {
-    t: '分析',
-    f: () => [
-      ['date', '日付', 'date'],
-      ['memo', '自分のメモ', 'area'],
-    ],
-    n: v => requireField(v, 'date', '日付') || v,
-  },
   stills: {
     t: '場面',
     f: () => [
@@ -318,44 +303,6 @@ const EDITORS = {
       ['memo', '気づいたこと', 'area', '前傾は45度くらい。接地が少し前'],
     ],
     n: v => requireField(v, 'date', '日付') || v,
-  },
-  team: {
-    t: 'チームのタイム',
-    f: () => [
-      ['menu', 'メニュー', 'text', '30m加速走'],
-      ['date', '日付', 'date'],
-      ['rows', '1行に1人、名前とタイム', 'area', 'A 4.12 4.08 4.10'],
-    ],
-    d: () => ({ date: todayISO() }),
-    v: t => ({
-      ...t,
-      rows: Array.isArray(t.rows) ? t.rows.map(r => r.n + ' ' + r.t.join(' ')).join('\n') : '',
-    }),
-    n: v => {
-      const { bad, rows } = parseTeamRows(v.rows);
-      return (
-        requireField(v, 'menu', 'メニュー') ||
-        requireField(v, 'date', '日付') ||
-        (bad.length
-          ? '読み取れない行があります：' + bad[0]
-          : rows.length
-            ? { ...v, rows }
-            : 'タイムを入れてください')
-      );
-    },
-  },
-  tvids: {
-    t: '動画リンク',
-    f: () => [
-      ['name', '題名', 'text'],
-      ['date', '日付', 'date'],
-      ['url', 'URL', 'text', 'https://'],
-    ],
-    d: () => ({ date: todayISO() }),
-    n: v =>
-      requireField(v, 'name', '題名') ||
-      requireField(v, 'date', '日付') ||
-      (/^https:\/\/\S+$/.test(v.url) ? v : 'https:// から始まるURLを入れてください'),
   },
 };
 function openEditor(c, id, pre) {
@@ -379,7 +326,7 @@ function openEditor(c, id, pre) {
   );
 }
 /* 練習・セットの中の1項目 */
-/* 全画面の練習の中で足したものは、その練習（部活など）の続きにする */
+/* 全画面の練習の中で足したものは、その練習（チーム練習など）の続きにする */
 const itemSource = () => (workout?.src && workout.src !== 'own' ? workout.src : undefined);
 function openItemEditor(w, i) {
   const isS = w === 's',
@@ -626,27 +573,26 @@ Object.assign(ACTIONS, {
           openMenuPicker('s');
         },
       },
-      { t: '部活', s: '部のメニュー、キツさ、振り返り、反省点', f: () => openClubDay(todayISO()) },
-      {
-        t: 'ランニング',
-        s: '距離、時間、キツかった時点',
-        f: () => {
-          activeTabs.jog = 'go';
-          showView('jog');
-        },
-      },
-      { t: '筋トレ', s: '種目、重さ、回数', f: () => openLiftDay(todayISO()) },
+      ...(isFeatureOn('club')
+        ? [{ t: 'チーム練習', s: 'メニュー、キツさ、振り返り、反省点', f: () => openClubDay(todayISO()) }]
+        : []),
+      ...(isFeatureOn('jog')
+        ? [{ t: 'ランニング', s: '距離と時間', f: () => openJogForm(null, { date: d }) }]
+        : []),
+      ...(isFeatureOn('lift')
+        ? [{ t: '筋トレ', s: '種目、重さ、回数', f: () => openLiftDay(todayISO()) }]
+        : []),
       { t: 'メモ', s: '気づいたことを自由に書く', f: () => openEditor('notes', null, { date: d }) },
       {
         t: '体の調子',
         s: '張り・痛みのマップ',
         f: () => {
           currentDay = d;
-          activeTabs.menu = 'care';
+          activeTabs.menu = 'body';
           showView('menu', 1);
         },
       },
-      { t: '動画', s: '比べる、測る、AIに見てもらう', f: () => showView('ai') },
+      { t: '動画', s: '比べる、測る', f: () => showView('video') },
       { t: '意識', s: '次の練習で気をつけること', f: () => openEditor('cues') },
       { t: '試合', s: '日程を登録して残り日数を出す', f: () => openEditor('meets') },
     ]);
@@ -734,7 +680,7 @@ Object.assign(ACTIONS, {
           'g',
           '目標（' + (eventUnit(currentEvent) || '数値') + '）',
           'num',
-          isRunEvent(currentEvent) ? '7.20' : '',
+          isRunEvent(currentEvent) ? '11.20' : '',
         ],
         ['date', 'いつまでに（任意）', 'date'],
         ...(meets.length
@@ -800,7 +746,6 @@ Object.assign(ACTIONS, {
       deleteWithUndo(() => deleteDoc('sessions', d));
     };
   },
-  skback: () => saveSettings({ skX: [] }),
 });
 function openEventEditor(d, run_) {
   const isR = d ? isRunEvent(d) : !!run_,
@@ -917,32 +862,14 @@ async function copyText(t, el) {
   showToast('コピーしました');
 }
 async function saveFile(f) {
-  if (claudeDownloads) {
-    try {
-      await claudeDownloads.save({ filename: f.name, data: f });
-      return showToast('保存しました');
-    } catch (e) {
-      if (e?.code === 'declined') return;
+  try {
+    if (navigator.canShare?.({ files: [f] })) {
+      await navigator.share({ files: [f] });
+      return;
     }
-  } else
-    try {
-      if (navigator.canShare?.({ files: [f] })) {
-        await navigator.share({ files: [f] });
-        return;
-      }
-    } catch (e) {
-      if (e?.name === 'AbortError') return;
-    }
-  if (f.type.startsWith('image/') && !IS_STANDALONE) {
-    const u = URL.createObjectURL(f);
-    openDialog(
-      dialogHead('写真で保存') +
-        `<p class="s gap10">画像を長押しして保存してください。</p><img class="w100" src="${u}" alt="一覧の画像">`,
-    );
-    return;
+  } catch (e) {
+    if (e?.name === 'AbortError') return;
   }
-  if (!IS_STANDALONE)
-    return showToast('この画面では保存できません。claude.aiをブラウザで開くか、GitHub版で試してください');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(f);
   a.download = f.name;
@@ -969,22 +896,16 @@ ACTIONS.exp = () => {
   for (const c in store) if (Object.keys(store[c]).length) o[c] = store[c];
   const mk = q => JSON.stringify({ app: 'sprint-note', version: SCHEMA_VERSION, date: todayISO(), data: q }),
     { stills, ...lite } = o,
-    n = stills ? Object.keys(stills).length : 0,
-    f = IS_STANDALONE || claudeDownloads;
+    n = stills ? Object.keys(stills).length : 0;
   openCopyDialog(
     '記録を書き出す',
     'コピーして、移す先の「設定」→「読み込む」に貼り付けてください。メモアプリに貼っておけば控えにもなります。' +
-      (n
-        ? `残した場面の画像${n}枚は、${f ? '「ファイルに保存」のほうだけに入ります' : '文字では書き出せません'}。`
-        : ''),
+      (n ? `残した場面の画像${n}枚は、「ファイルに保存」のほうだけに入ります。` : ''),
     mk(lite),
-    f
-      ? {
-          t: 'ファイルに保存',
-          f: () =>
-            saveFile(new File([mk(o)], `sprint-note-${todayISO()}.json`, { type: 'application/json' })),
-        }
-      : null,
+    {
+      t: 'ファイルに保存',
+      f: () => saveFile(new File([mk(o)], `sprint-note-${todayISO()}.json`, { type: 'application/json' })),
+    },
     () => saveSettings({ bk: todayISO() }),
   );
 };
@@ -998,18 +919,18 @@ ACTIONS.errs = () => {
   openCopyDialog(
     '不具合の記録',
     l.length
-      ? '動きがおかしいときに、コピーしてClaudeに送ると原因を探しやすくなります。記録の中身は入っていません。'
+      ? '動きがおかしいと問い合わせるときに、コピーして添えると原因を探しやすくなります。記録の中身は入っていません。'
       : '不具合は記録されていません。',
     l.map(x => `${x.t} [${x.where}] ${x.m}`).join('\n') || 'なし',
   );
 };
-/* GitHub版だけ：しばらく書き出していないときに控えめに知らせる */
+/* しばらく書き出していないときに控えめに知らせる */
 function drawBackupReminder() {
   const m = store.settings.main || {},
     T = todayISO(),
     D = [...listDocs('records').map(r => r.date), ...Object.keys(store.sessions)].filter(d => d <= T).sort(),
     lim_ = m.bk ? dayAgo(30) : dayAgo(14),
-    due = IS_STANDALONE && D.length && (m.bk || D[0]) <= lim_ && (!m.bkS || m.bkS <= T);
+    due = D.length && (m.bk || D[0]) <= lim_ && (!m.bkS || m.bkS <= T);
   setHtml(
     byId('bkup'),
     due
@@ -1044,7 +965,6 @@ ACTIONS.imp = () => {
       data = migrateData(o.data, o.version);
     let skipped = 0;
     for (const c in store) {
-      if (isReadOnly && SHARED_COLLECTIONS.has(c)) continue;
       const { good, bad: broken } = normalizeCollection(c, data[c]);
       skipped += broken;
       for (const [id, v] of Object.entries(good))
@@ -1052,71 +972,37 @@ ACTIONS.imp = () => {
         else skipped++;
     }
     if (!l.length) return (byId('dlge').textContent = '読み込める記録がありません');
-    if (!booted || Object.keys(store).some(c => usesCloud(c) && !storeReady[c]))
+    if (!booted)
       return (byId('dlge').textContent = '読み込み中です。少し待ってからもう一度押してください');
     e.target.disabled = true;
-    let bad = 0,
-      n = 0;
-    for (const [c, id, v] of l) {
-      store[c][id] = v;
-      if (usesCloud(c)) {
-        try {
-          await cloudCollection(c).doc(id).set(v);
-        } catch (err) {
-          logError('copyDlg', err);
-          bad++;
-        }
-        if (++n % 10 === 0) byId('dlge').textContent = n + ' / ' + l.length;
-      }
-    }
-    if (!userId) saveLocal(...l);
+    for (const [c, id, v] of l) store[c][id] = v;
+    saveLocal(...l);
     applyLook(store.settings.main?.look);
     dialogEl.close();
     render();
     showToast(
-      `${l.length - bad}件を読み込みました` +
-        (bad ? `。${bad}件は保存できませんでした` : '') +
+      `${l.length}件を読み込みました` +
         (skipped ? `。形が合わない${skipped}件は除きました` : ''),
     );
   };
 };
-const helpMode = () => store.settings.main?.help || 'on';
+const helpMode = () => (store.settings.main?.help === 'off' ? 'off' : 'on');
 const hiddenHelp = () => store.settings.main?.helpX || [];
-const openedHelp = new Set();
 function helpHTML(k) {
-  const m = helpMode();
-  if (m === 'off') return '';
-  const on = m === 'on' ? !hiddenHelp().includes(k) : openedHelp.has(k);
-  return on
+  if (helpMode() === 'off') return '';
+  return !hiddenHelp().includes(k)
     ? `<div class="help"><span><b>${HELP[k][0]}</b>${HELP[k][1]}</span><button data-helptoggle="${k}" aria-label="${HELP[k][0]}の説明を隠す">隠す</button></div>`
     : `<button class="hq" data-helptoggle="${k}" aria-label="${HELP[k][0]}の使い方を見る">？ 使い方</button>`;
 }
 function drawHelp() {
   document.querySelectorAll('[data-help]').forEach(e => setHtml(e, helpHTML(e.dataset.help)));
 }
-function toggleHelp(k) {
-  if (helpMode() === 'on')
-    saveSettings({
-      helpX: hiddenHelp().includes(k) ? hiddenHelp().filter(x => x !== k) : [...hiddenHelp(), k],
-    });
-  else {
-    openedHelp.has(k) ? openedHelp.delete(k) : openedHelp.add(k);
-    render();
-  }
-}
-ACTIONS.helps = () =>
-  openListEditor(
-    '説明を出す項目',
-    Object.keys(HELP).map(k => ({ k, t: HELP[k][0], on: !hiddenHelp().includes(k) })),
-    l => saveSettings({ help: 'on', helpX: l.filter(x => !x.on).map(x => x.k) }),
-    { fix: true, still: true },
-  );
-
-onClick('helptoggle', toggleHelp);
-onClick('helpmode', mode => {
-  openedHelp.clear();
-  saveSettings({ help: mode });
-});
+onClick('helptoggle', k =>
+  saveSettings({
+    helpX: hiddenHelp().includes(k) ? hiddenHelp().filter(x => x !== k) : [...hiddenHelp(), k],
+  }),
+);
+onClick('helpmode', help => saveSettings({ help, helpX: [] }));
 onClick('new', c => openEditor(c));
 onClick('edit', v => openEditor(...v.split('/')));
 onClick('itemedit', v => {
@@ -1141,4 +1027,4 @@ onClick('itemremove', v => {
   );
 });
 
-fileReady('dialogs.js', '2026-12-22j');
+fileReady('dialogs.js', '1.0');

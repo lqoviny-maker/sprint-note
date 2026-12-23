@@ -63,7 +63,7 @@ const timeTemplates = key => {
 function rememberTemplate(k, x, own) {
   k = templateKey(k);
   x = Math.round(x);
-  if (!(x > 0) || timeTemplates(k).includes(x) || (usesCloud('settings') && !storeReady.settings)) return;
+  if (!(x > 0) || timeTemplates(k).includes(x) || !booted) return;
   const no = store.settings.main?.[k + 'X'] || [];
   if (!own && no.includes(x)) return;
   saveSettings({
@@ -214,11 +214,12 @@ function drawClock() {
     ps = a && timer.left != null,
     sw = timer?.k === 'sw';
   byId('sub-clock').hidden = a;
-  byId('ckH').hidden = a;
   setHtml(byId('ckS'), a ? '' : soundButton());
   byId('v-clock').classList.toggle('over', !!timer?.over);
   byId('ckA').hidden = !a;
-  ['timer', 'sw', 'iv'].forEach(x => (byId('p-clock-' + x).hidden = a || x !== m));
+  byId('ckbox').hidden = !a && m === 'care';
+  byId('ckH').hidden = a || m === 'care';
+  ['timer', 'sw', 'iv', 'care'].forEach(x => (byId('p-clock-' + x).hidden = a || x !== m));
   byId('ckL').textContent = timer?.iv
     ? `${timer.over ? '終わり' : timer.ready ? '準備' : timer.k === 'work' ? '動く' : '休む'}　${Math.min(timer.iv.c + (timer.k === 'work' && !timer.over ? 1 : 0), timer.iv.n)} / ${timer.iv.n} 回`
     : timer?.over
@@ -561,7 +562,6 @@ const updateWorkoutItem = (i, o) =>
   });
 async function keepAwake(on) {
   try {
-    if (!on && jogRunning()) return; // ランニングを計っている間は、画面をつけたままにする
     if (on && screenLock && !screenLock.released) return;
     if (on) screenLock = await navigator.wakeLock.request('screen');
     else {
@@ -577,7 +577,7 @@ const viewButtons = () =>
   `<div class="row views">${autoRestButton()}${soundButton()}<button class="txt" data-act="outdoor" aria-pressed="${!!store.settings.main?.sun}">屋外表示</button></div>`;
 const applyOutdoor = () => byId('rn').classList.toggle('sun', !!store.settings.main?.sun);
 ACTIONS.outdoor = () => saveSettings({ sun: !store.settings.main?.sun });
-/* w：'s' その日の全部、'club' 部活だけ、'own' 自主練だけ、それ以外はメニュー表の番号 */
+/* w：'s' その日の全部、'club' チーム練習だけ、'own' 自主練だけ、それ以外はメニュー表の番号 */
 function openWorkout(w) {
   const src = w === 'club' || w === 'own' ? w : undefined;
   if (src) w = 's';
@@ -594,7 +594,7 @@ function closeWorkout() {
   workout = null;
   byId('rn').hidden = true;
   setHtml(byId('rn'), '');
-  document.body.classList.toggle('running', jogScreen);
+  document.body.classList.remove('running');
   keepAwake(false);
   refreshTimerUi();
   render();
@@ -721,7 +721,7 @@ function drawWorkout() {
     name =
       workout.w !== 's'
         ? store.sets[workout.w].name
-        : { club: '部活のメニュー', own: '自主練のメニュー' }[workout.src] ||
+        : { club: 'チーム練習のメニュー', own: '自主練のメニュー' }[workout.src] ||
           store.sets[workout.src]?.name ||
           (workout.d === todayISO() ? '今日のメニュー' : formatDate(workout.d)),
     dn = l.filter(([m]) => m.done).length;
@@ -908,6 +908,7 @@ addView('clock', {
     ['timer', 'タイマー'],
     ['sw', 'ストップウォッチ'],
     ['iv', 'インターバル'],
+    ['care', 'ストレッチ', drawCare],
   ],
   draw: drawClock,
 });
@@ -920,4 +921,4 @@ onClick('timepreset', v => {
   else pickTemplate(kind, +x);
 });
 
-fileReady('timer.js', '2026-12-23a');
+fileReady('timer.js', '1.0');

@@ -519,4 +519,4 @@ onClick('liftrename', old =>
   }),
 );
 
-fileReady('weight.js', '2026-12-22j');
+fileReady('weight.js', '1.0');

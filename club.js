@@ -1,13 +1,14 @@
 'use strict';
 /* club.js
- * 部活：曜日と時間、組・時期ごとのメニュー、ねらい、キツさ、振り返り、反省点
+ * チーム練習：曜日と時間、組・時期ごとのメニュー、ねらい、キツさ、振り返り、反省点
  * 自主練は training.js（日誌・メニュー表）。両方を並べる一覧は menulist.js
  *
  * store.clubslots  毎週の予定。{ wd 曜日, start, end, place, aims {時期: ねらい} }
  * store.club       1日1件の記録。日付が番号。
  *   { menu 全員のメニュー, menus {組: メニュー}, season 時期, aim ねらい, themes [内容], review, fix, hard 1〜10, off 休み }
  */
-const DEFAULT_CLUB_GROUPS = ['短短', '短長'];
+/* 組は使う人だけが足す（例：短距離・跳躍） */
+const DEFAULT_CLUB_GROUPS = [];
 const DEFAULT_CLUB_SEASONS = ['通常練習', '冬季練習', '大会前'];
 const DEFAULT_CLUB_THEMES = [
   'スピード持久',
@@ -19,8 +20,6 @@ const DEFAULT_CLUB_THEMES = [
   '調整',
   '補強',
 ];
-/* 曜日を足すときに、最初から入れておくねらい */
-const FIRST_AIMS = { 1: { 冬季練習: 'スピード持久の強化' }, 5: { 冬季練習: '持久力の強化' } };
 const clubSetting = (key, first) => store.settings.main?.[key] || first;
 const clubGroups = () => clubSetting('clubGroups', DEFAULT_CLUB_GROUPS);
 const clubSeasons = () => clubSetting('clubSeasons', DEFAULT_CLUB_SEASONS);
@@ -59,7 +58,7 @@ const usualAim = (d, season) =>
     .map(s => s.aims?.[season])
     .filter(Boolean)
     .join('・');
-/* その日の部活。まだ書いていない日は、時期とねらいだけ予定から出す */
+/* その日のチーム練習。まだ書いていない日は、時期とねらいだけ予定から出す */
 const clubOf = d => {
   const saved = store.club[d],
     season = saved?.season ?? currentSeason(d);
@@ -115,7 +114,7 @@ const shortDate = d => {
   const x = parseDate(d);
   return `${x.getMonth() + 1}/${x.getDate()}（${WEEKDAYS[x.getDay()]}）`;
 };
-/* 前の部活で書いた反省点。今日気をつけることとして上に出す */
+/* 前のチーム練習で書いた反省点。今日気をつけることとして上に出す */
 function lastClubFix(d) {
   const day = Object.keys(store.club)
     .filter(k => k < d && store.club[k].fix)
@@ -167,9 +166,9 @@ function drawClubDay() {
         : `${last ? `<p class="warn up12"><b>前回の反省点</b>（${shortDate(last.day)}）<br><span class="prewrap">${escapeHtml(last.fix)}</span></p>` : ''}
  <h3 class="up18">時期</h3><div class="seg">${toggles('clubseason', clubSeasons(), x => x === c.season)}</div>
  ${meet && c.season !== '大会前' && clubSeasons().includes('大会前') ? `<p class="s up6 m0">${escapeHtml(meet.name)}${left ? `まであと${left}日` : 'の日'}です。<button class="txt" data-clubseason="大会前">「大会前」にする</button></p>` : ''}
- <label class="up14"><b>ねらい</b><input id="club-aim-${d}" data-clubtext="${d}/aim" value="${escapeHtml(c.aim)}" placeholder="スピード持久の強化" autocomplete="off"></label>
+ <label class="up14"><b>ねらい</b><input id="club-aim-${d}" data-clubtext="${d}/aim" value="${escapeHtml(c.aim)}" placeholder="加速の強化" autocomplete="off"></label>
  <h3 class="up14">内容<button class="txt" data-act="clubthemes">言葉を編集</button></h3><div class="seg">${toggles('clubtheme', [...new Set([...clubThemes(), ...c.themes])], x => c.themes.includes(x))}</div>
- <h3 class="up18">練習メニュー</h3><div class="seg">${['', ...clubGroups()].map(g => `<button data-clubpart="${escapeHtml(g)}" aria-pressed="${g === part}">${escapeHtml(g || '全員')}${(g ? c.menus[g] : c.menu)?.trim() ? ' ✓' : ''}</button>`).join('')}</div>
+ <h3 class="up18">練習メニュー<button class="txt" data-act="clubgroups">${clubGroups().length ? '組を編集' : '組に分ける'}</button></h3>${clubGroups().length ? `<div class="seg">${['', ...clubGroups()].map(g => `<button data-clubpart="${escapeHtml(g)}" aria-pressed="${g === part}">${escapeHtml(g || '全員')}${(g ? c.menus[g] : c.menu)?.trim() ? ' ✓' : ''}</button>`).join('')}</div>` : ''}
  <textarea class="up8 clubmenu" id="club-menu-${escapeHtml(part)}-${d}" data-clubtext="${d}/${part ? 'menus/' + escapeHtml(part) : 'menu'}" aria-label="${escapeHtml(part || '全員')}のメニュー" placeholder="ジョグ 10分&#10;300m×3本 レスト10分&#10;流し 80m×2">${escapeHtml(part ? c.menus[part] || '' : c.menu)}</textarea>
  ${others.map(([g, t]) => `<p class="s prewrap up8 m0"><b>${escapeHtml(g || '全員')}</b>\n${escapeHtml(t)}</p>`).join('')}
  <div class="row up8"><button data-act="clubstart" ${clubRunText(c, part) ? '' : 'disabled'}>大きく表示して始める</button><button class="txt" data-act="clubcopy">前のメニューを写す</button><button class="txt" data-act="clublist">一覧で見る</button></div>
@@ -181,10 +180,10 @@ function drawClubDay() {
    )
    .join('')}</div>
  ${area('review', '振り返り', 'よかったこと、感覚、タイムなど')}
- ${area('fix', '反省点', '次の部活で直したいこと。次回、上に出ます')}
+ ${area('fix', '反省点', '次のチーム練習で直したいこと。次回、上に出ます')}
  ${c.fix.trim() ? '<button class="txt" data-act="clubcue">反省点を「意識」に入れる</button>' : ''}`) +
       (store.club[d]
-        ? `<div class="danger"><button class="txt" data-clubremove="${d}">この日の部活の記録を消す</button></div>`
+        ? `<div class="danger"><button class="txt" data-clubremove="${d}">この日のチーム練習の記録を消す</button></div>`
         : ''),
   );
 }
@@ -214,9 +213,9 @@ function drawClubWeek() {
                   )}</span><span class="nw"><button class="txt" data-edit="clubslots/${s.id}">編集</button><button class="txt" data-remove="clubslots/${s.id}">削除</button></span></div>`,
             )
             .join('')
-        : '<p class="empty up14">部活がある曜日を押すと、時間を入れられます。</p>') +
+        : '<p class="empty up14">チーム練習がある曜日を押すと、時間を入れられます。</p>') +
       `<button class="up14" data-new="clubslots">＋ 朝練など、もう1つ足す</button>
- <h2>自分の組</h2><div class="seg">${toggles('clubmine', clubGroups(), x => x === myGroup())}<button class="txt" data-act="clubgroups">組を編集</button></div>
+ <h2>自分の組</h2>${clubGroups().length ? '' : '<p class="s">種目などでメニューが分かれるチームは、組を作ると別々に書けます。</p>'}<div class="seg">${toggles('clubmine', clubGroups(), x => x === myGroup())}<button class="txt" data-act="clubgroups">${clubGroups().length ? '組を編集' : '組を作る'}</button></div>
  <h2>今の時期</h2><div class="seg"><button data-clubnow="" aria-pressed="${!clubSeasons().includes(clubSetting('clubSeason', ''))}">自動（11〜2月は冬季）</button>${toggles('clubnow', clubSeasons(), x => x === clubSetting('clubSeason', ''))}<button class="txt" data-act="clubseasons">時期を編集</button></div>
  <p class="s up8">新しく書く日に、この時期とねらいが最初から入ります。日ごとに変えることもできます。</p>`,
   );
@@ -250,7 +249,7 @@ function drawClubPast() {
             return `<button class="ev item" data-clubopen="${d}"><span class="row sp"><b>${shortDate(d)}</b><span class="s">${c.hard ? 'キツさ ' + c.hard : ''}</span></span>${c.hard ? `<span class="hbar"><i style="width:${c.hard * 10}%"></i></span>` : ''}${clubText(c)}</button>`;
           })
           .join('')}`
-      : '<p class="empty">部活の記録を書くと、ここに並びます。</p>',
+      : '<p class="empty">チーム練習の記録を書くと、ここに並びます。</p>',
   );
 }
 /* 日記と過去の一覧で使う中身 */
@@ -268,7 +267,7 @@ const clubText = c =>
         : `<span class="prewrap block">${x[1] ? `<span class="s">${x[1]}</span>` : ''}${escapeHtml(x[0])}</span>`,
     )
     .join('');
-/* 今日の画面のカード。部活がない日は出さない */
+/* 今日の画面のカード。チーム練習がない日は出さない */
 function clubCardHtml() {
   const t = todayISO(),
     slots = clubSlotsOf(t),
@@ -276,11 +275,11 @@ function clubCardHtml() {
   if (c.off || (!slots.length && !store.club[t])) return '';
   const end = slots.at(-1)?.end || slots.at(-1)?.start,
     over = !end || minutesNow() >= minutesOfDay(end);
-  return `<button class="card w" data-clubopen="${t}"><span class="row sp"><b><span class="tag club">部活</span> ${slots.map(s => escapeHtml(clubTimeText(s))).join(' / ')}</b><span class="s">${c.hard ? 'キツさ ' + c.hard : '開く'}</span></span><span class="s block up6">${escapeHtml(clubHeadText(c))}</span>${clubRunText(c, myGroup()) ? `<span class="prewrap block">${escapeHtml(clubRunText(c, myGroup()).split('\n').slice(0, 5).join('\n'))}</span>` : clubMenus(c).length ? '' : '<span class="block">メニューはまだ入っていません</span>'}${over && !hasClubReview(t) ? '<span class="tag up8">振り返りを書く</span>' : ''}</button>`;
+  return `<button class="card w" data-clubopen="${t}"><span class="row sp"><b><span class="tag club">チーム練習</span> ${slots.map(s => escapeHtml(clubTimeText(s))).join(' / ')}</b><span class="s">${c.hard ? 'キツさ ' + c.hard : '開く'}</span></span><span class="s block up6">${escapeHtml(clubHeadText(c))}</span>${clubRunText(c, myGroup()) ? `<span class="prewrap block">${escapeHtml(clubRunText(c, myGroup()).split('\n').slice(0, 5).join('\n'))}</span>` : clubMenus(c).length ? '' : '<span class="block">メニューはまだ入っていません</span>'}${over && !hasClubReview(t) ? '<span class="tag up8">振り返りを書く</span>' : ''}</button>`;
 }
 
 EDITORS.clubslots = {
-  t: '部活の予定',
+  t: 'チーム練習の予定',
   f: () => [
     ['wd', '曜日', 'sel', [1, 2, 3, 4, 5, 6, 0].map(i => [i, WEEKDAYS[i] + '曜'])],
     ['place', '場所（任意）', '', 'グラウンド'],
@@ -290,7 +289,7 @@ EDITORS.clubslots = {
       'aim' + i,
       escapeHtml(x) + 'のねらい（任意）',
       'text',
-      'スピード持久の強化',
+      '加速の強化',
     ]),
   ],
   // 2つ目からは、最後に入れた時間と場所を写しておく
@@ -329,7 +328,7 @@ onClick('clubweekday', i => {
   const slot = listDocs('clubslots').find(s => s.wd === i);
   slot
     ? openEditor('clubslots', slot.id)
-    : openEditor('clubslots', null, { wd: i, aims: FIRST_AIMS[i] || {} });
+    : openEditor('clubslots', null, { wd: i });
 });
 onClick('hardness', n => saveClub(clubDay, { hard: clubOf(clubDay).hard === +n ? null : +n }));
 onClick('clubremove', d => deleteWithUndo(() => deleteDoc('club', d)));
@@ -437,4 +436,4 @@ Object.assign(ACTIONS, {
   },
 });
 
-fileReady('club.js', '2026-12-22f');
+fileReady('club.js', '1.0');

@@ -2,8 +2,8 @@
 // ・保存した分をすぐ出し、電波があれば裏で新しいファイルを確認する
 // ・1つでも読めないファイルがあるときは入れ替えない（古い版と新しい版が混ざらない）
 // ・ファイルを足したときだけ、下の FILES に名前を足す。中身の更新では、ここは変えなくてよい
-const APP = 'sprint-note-app-v2';
-const FONTS = 'sprint-note-fonts-v1';
+const APP = 'spnote-open-app-v1';
+const FONTS = 'spnote-open-fonts-v1';
 const FILES = [
   './',
   'index.html',
@@ -22,7 +22,6 @@ const FILES = [
   'menulist.js',
   'weight.js',
   'jog.js',
-  'route.js',
   'look.js',
   'sheet.js',
   'app.js',
@@ -52,13 +51,13 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('activate', e => {
-  // 同じGitHubアカウントの別アプリ（マイカレなど）の保存分には触らない
+  // 同じGitHubアカウントに置いた別アプリの保存分には触らない
   e.waitUntil(
     caches
       .keys()
       .then(keys =>
         Promise.all(
-          keys.filter(k => k.startsWith('sprint-note-') && k !== APP && k !== FONTS).map(k => caches.delete(k)),
+          keys.filter(k => k.startsWith('spnote-open-') && k !== APP && k !== FONTS).map(k => caches.delete(k)),
         ),
       )
       .then(() => self.clients.claim()),

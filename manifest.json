@@ -1,7 +1,6 @@
 {
   "name": "スプリントノート",
   "short_name": "スプリント",
-  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -1,6 +1,6 @@
 'use strict';
 /* sheet.js
- * 一覧・印刷：画面用、写真、PDF
+ * 一覧・印刷：週ごとの一覧（menulist.js）と、紙面（画面用、写真、PDF）
  */
 /* ---- 一覧・印刷：同じ中身を画面用とA4用に描く ---- */
 let sheetKind = 'all';
@@ -10,7 +10,7 @@ const SHEET_KINDS = [
   ['rec', '記録'],
   ['menu', 'メニュー表'],
   ['log', '練習日誌'],
-  ['club', '部活'],
+  ['club', 'チーム練習'],
   ['lift', '筋トレ'],
   ['jog', 'ランニング'],
 ];
@@ -26,7 +26,7 @@ function sheetBlocks() {
     fr = sheetPeriod === '0' ? '0000' : dayAgo(sheetPeriod - 1),
     ok = d => d >= fr && d <= T,
     B = [],
-    has = k => sheetKind === 'all' || sheetKind === k,
+    has = k => isFeatureOn(k) && (sheetKind === 'all' || sheetKind === k),
     md = d => {
       const x = parseDate(d);
       return `${x.getMonth() + 1}/${x.getDate()}（${WEEKDAYS[x.getDay()]}）`;
@@ -167,8 +167,8 @@ function sheetBlocks() {
         w: [1.8, 3, 4.4],
         r: l.map(r => [
           md(r.date),
-          `${kmText(r.km)}　${sumText(r)}\n${paceText(paceOf(r))}\n${jogChange(r)}`.trim(),
-          [jogDetail(r), r.marks.length && 'キツかった時点：' + marksText(r), r.text]
+          `${kmText(r.km)}　${clockText(r.sec)}\n${paceText(paceOf(r))}\n${jogChange(r)}`.trim(),
+          [r.hard && `キツさ ${r.hard}`, r.text]
             .filter(Boolean)
             .join('\n'),
         ]),
@@ -204,7 +204,7 @@ function sheetBlocks() {
       .sort()
       .reverse()
       .slice(0, 120);
-    if (D.length || sheetKind === 'club') B.push({ t: 'h', x: '部活' });
+    if (D.length || sheetKind === 'club') B.push({ t: 'h', x: 'チーム練習' });
     if (D.length)
       B.push({
         t: 't',
@@ -219,7 +219,7 @@ function sheetBlocks() {
           ];
         }),
       });
-    else if (sheetKind === 'club') B.push({ t: 'p', x: 'この期間の部活の記録はまだありません。' });
+    else if (sheetKind === 'club') B.push({ t: 'p', x: 'この期間のチーム練習の記録はまだありません。' });
   }
   if (!B.length) B.push({ t: 'p', x: 'この期間の記録はまだありません。' });
   return B;
@@ -234,9 +234,10 @@ function sheetLineChart(v) {
   return `<svg viewBox="0 0 ${W} 150" style="width:100%;display:block;margin:10px 0 4px" role="img" aria-label="記録の線グラフ"><line x1="0" x2="${W}" y1="130" y2="130" stroke="#bbb"/><path d="M${v.map((p, i) => x(i) + ' ' + y(p.y)).join('L')}" fill="none" stroke="#5b6575" stroke-width="2.5" stroke-linejoin="round"/>${v.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.y)}" r="${p.p ? 6 : 4}" fill="${p.p ? '#c8202f' : '#5b6575'}"/>${showsLabel(v, i) ? `<text x="${x(i)}" y="${y(p.y) - 10}" text-anchor="middle" font-size="12" font-weight="700" fill="#17191d" stroke="#fff" stroke-width="3" paint-order="stroke">${p.l}</text><text x="${x(i)}" y="146" text-anchor="middle" font-size="12" fill="#555">${p.d}</text>` : ''}`).join('')}</svg><p style="font-size:12px;color:#666;margin:0 0 8px">上にいくほど良い記録。赤い点は自己ベスト。</p>`;
 }
 function drawView() {
+  if (!isFeatureOn(sheetKind)) sheetKind = 'all';
   setHtml(
     byId('vw1'),
-    SHEET_KINDS.map(
+    SHEET_KINDS.filter(x => isFeatureOn(x[0])).map(
       x => `<button data-sheetkind="${x[0]}" aria-pressed="${sheetKind === x[0]}">${x[1]}</button>`,
     ).join(''),
   );
@@ -537,7 +538,12 @@ async function exportSheet(k) {
 ACTIONS.toimg = () => exportSheet('img');
 ACTIONS.topdf = () => exportSheet('pdf');
 
-addView('view', { draw: drawView });
+addView('view', {
+  tabs: [
+    ['week', '週ごと', drawMenuList],
+    ['sheet', '記録をまとめて印刷', drawView],
+  ],
+});
 onClick('sheetkind', k => {
   sheetKind = k;
   drawView();
@@ -547,4 +553,4 @@ onClick('sheetperiod', p => {
   drawView();
 });
 
-fileReady('sheet.js', '2026-12-23c');
+fileReady('sheet.js', '1.0');

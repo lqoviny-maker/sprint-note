@@ -68,12 +68,6 @@ const clearFill = (c, on) => {
   for (let i = 1; on && i <= 10 && contrast(text, x) < 4.6; i++) x = mixColor(c, away, i / 20);
   return x;
 };
-/* iPhoneの時計や電池は白い字で出るので、その後ろだけは白が読める濃さにする */
-const capColor = (c, toward) => {
-  let x = c;
-  for (let i = 1; i <= 20 && contrast('#ffffff', x) < 3.4; i++) x = mixColor(c, toward, i / 20);
-  return x;
-};
 const level = (list, x) => list[+x] || list[0];
 function lookVariables(c) {
   const glass = level(GLASS_LEVELS, c.glass),
@@ -138,7 +132,7 @@ function lookVariables(c) {
         band: isGlass ? rgba(track, Math.round(alpha * 100) / 100) : track,
         track: solid,
         chalk,
-        cap: capColor(solid, dark ? '#1a1626' : act),
+        cap: page[0],
         hs: fitContrast(mixColor(chalk, solid, 0.16), solid, 4.6),
         gold: fitContrast(validColor(c.gold, '#ffc93c'), solid, 2.4),
       };
@@ -236,4 +230,4 @@ onChange('feature', (k, el) => {
   saveSettings({ off: el.checked ? off : [...off, k] });
 });
 
-fileReady('look.js', '1.1');
+fileReady('look.js', '1.2');

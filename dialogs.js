@@ -16,12 +16,14 @@ function openDialog(html, low) {
   dialogEl.scrollTop = 0;
   dialogEl.querySelector('[data-close]').onclick = () => dialogEl.close();
 }
-/* f: [key,label,type,options] */
+/* f: [key,label,type,options]。type が fold の行から下は、折りたたみに入れる */
 function openForm(title, f, v, save, rm) {
   openDialog(
     dialogHead(title, 'やめる') +
       `<form id="dlgf" class="g up14">${f
         .map(([k, l, t, o], i) => {
+          if (t === 'fold')
+            return `<details class="w fold" ${f.slice(i + 1).some(q => q[0] !== 'how' && v[q[0]]) ? 'open' : ''}><summary>${l}</summary><div class="g">`;
           const id = 'd-f' + i,
             x = v[k] ?? '';
           return `<label class="${/^(area|text|list)$/.test(t) ? 'w' : ''}">${l}${
@@ -37,13 +39,13 @@ function openForm(title, f, v, save, rm) {
                 : `<input id="${id}" ${t === 'date' || t === 'time' ? `type="${t}"` : t === 'num' ? 'inputmode="decimal"' : ''} ${t === 'list' ? `list="d-l${i}"` : `placeholder="${escapeHtml(o || '')}"`} value="${escapeHtml(x)}" autocomplete="off">${t === 'list' ? `<datalist id="d-l${i}">${o.map(p => `<option value="${escapeHtml(p)}">`).join('')}</datalist>` : ''}`
           }</label>`;
         })
-        .join('')}
+        .join('')}${f.some(x => x[2] === 'fold') ? '</div></details>' : ''}
  <p class="w" id="dlge" role="alert" style="color:var(--act);margin:0"></p><div class="w row sp"><button class="go">保存</button>${rm ? '<button type="button" class="txt" id="dlgd">削除</button>' : ''}</div></form>`,
   );
   byId('dlgf').onsubmit = async e => {
     e.preventDefault();
     const o = {};
-    f.forEach(([k], i) => (o[k] = byId('d-f' + i).value.trim()));
+    f.forEach(([k], i) => k && (o[k] = byId('d-f' + i).value.trim()));
     byId('dlge').textContent = '';
     const r = await save(o);
     if (typeof r === 'string') byId('dlge').textContent = r;
@@ -114,14 +116,23 @@ const requireField = (v, k, l) => (v[k] ? null : l + 'を入れてください')
 const EDITORS = {
   records: {
     t: 'タイム',
-    f: () => [
+    f: b => [
+      ...(recordKind(b) === 'race'
+        ? [['meet', '大会名', 'list', [...new Set([...listDocs('meets').map(m => m.name), ...listDocs('records').map(r => r.meet).filter(Boolean)])]]]
+        : []),
       ['time', 'タイム・数値', 'num', '11.50'],
       ['dist', '種目', 'sel', [...new Set([...eventList(), currentEvent])].map(d => [d, eventName(d)])],
       ['date', '日付', 'date'],
-      ['how', '計測', 'sel', ['手動', '電動']],
-      ['wind', '風（m/s・任意）', '', '+0.5'],
-      ['meet', '大会名（公式のとき）', '', '記録会'],
+      ['wind', '風（任意）', '', '+0.5'],
+      ...(recordKind(b) === 'race'
+        ? [
+            ['round', 'ラウンド', 'sel', [['', '選ばない'], '予選', '準決勝', '決勝', 'タイムレース決勝', '記録会']],
+            ['rank', '順位（任意）', 'num', '2'],
+          ]
+        : []),
       ['memo', 'メモ', 'area', 'スタート、体調など'],
+      ['', 'もっとくわしく（任意）', 'fold'],
+      ['how', '計測', 'sel', ['手動', '電動']],
       ['s3', '30m通過（任意）', 'num', '4.20'],
       ['s6', '60m通過（任意）', 'num', '7.20'],
       [
@@ -153,6 +164,7 @@ const EDITORS = {
       ],
     ],
     d: () => ({ dist: currentEvent, date: todayISO(), how: '手動' }),
+    name: b => KIND_NAMES[recordKind(b)] + 'の記録',
     n: v => {
       const t = parseNumber(v.time),
         w = parseNumber(v.wind),
@@ -160,6 +172,7 @@ const EDITORS = {
           [30, parseNumber(v.s3)],
           [60, parseNumber(v.s6)],
         ].filter(x => x[1] > 0);
+      if (v.meet === '') return '大会名を入れてください';
       if (!(t > 0 && t < 1e5) || (isRunEvent(v.dist) && t >= 6000)) return '数字で入れてください（例 11.50）';
       if (!v.date) return '日付を入れてください';
       if (p.length && !isRunEvent(v.dist)) return '通過タイムは走る種目だけに入れられます';
@@ -175,10 +188,15 @@ const EDITORS = {
     },
     v: r => ({ ...r, time: r.time?.toFixed?.(2) ?? '', s3: r.sp?.[30] ?? '', s6: r.sp?.[60] ?? '' }),
     ok: (o, id) => {
-      const b = bestRecord(listDocs('records').filter(r => r.dist === o.dist && r.id !== id));
+      const b = bestRecord(
+        listDocs('records').filter(
+          r => r.dist === o.dist && r.id !== id && recordKind(r) === (o.meet ? 'race' : 'practice'),
+        ),
+      );
       setCurrentEvent(o.dist);
+      activeTabs.rec = o.meet ? 'race' : 'me';
       return b && isLegalWind(o) && isBetter(o, b)
-        ? '自己ベスト更新。' + Math.abs(b.time - o.time).toFixed(2) + eventUnit(o.dist)
+        ? (o.meet ? '大会' : '練習') + 'ベスト更新。' + Math.abs(b.time - o.time).toFixed(2) + eventUnit(o.dist)
         : '保存しました';
     },
   },
@@ -311,8 +329,8 @@ function openEditor(c, id, pre) {
     b = { ...E.d?.(), ...pre, ...old };
   delete b.id;
   openForm(
-    E.t + (id ? 'を編集' : 'を追加'),
-    E.f(),
+    (E.name?.(b) || E.t) + (id ? 'を編集' : 'を追加'),
+    E.f(b),
     E.v ? E.v(b) : b,
     async v => {
       const o = E.n(v);
@@ -562,7 +580,9 @@ Object.assign(ACTIONS, {
   add: () => {
     const d = currentView === 'menu' ? currentDay : todayISO();
     openOptions('何を残しますか', [
-      { t: 'タイム', s: '60m・100m・試合の公式記録', f: () => openEditor('records', null, { date: d }) },
+      { t: '動画で走りを測る', s: '接地時間、ピッチ、歩幅、角度', f: () => showView('video') },
+      { t: '練習のタイム', s: '練習で計ったタイム', f: () => openEditor('records', null, { kind: 'practice', date: d }) },
+      { t: '大会の記録', s: '大会・記録会の公式記録', f: () => addRace({ date: d }) },
       {
         t: '自主練',
         s: '1人の練習のメニューと、1本ごとのタイム',
@@ -592,7 +612,6 @@ Object.assign(ACTIONS, {
           showView('menu', 1);
         },
       },
-      { t: '動画', s: '比べる、測る', f: () => showView('video') },
       { t: '意識', s: '次の練習で気をつけること', f: () => openEditor('cues') },
       { t: '試合', s: '日程を登録して残り日数を出す', f: () => openEditor('meets') },
     ]);
@@ -1028,4 +1047,4 @@ onClick('itemremove', v => {
   );
 });
 
-fileReady('dialogs.js', '1.1');
+fileReady('dialogs.js', '1.2');

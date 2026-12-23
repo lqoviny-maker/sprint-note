@@ -536,4 +536,4 @@ onChange('menucheck', (i, el) =>
   }),
 );
 
-fileReady('training.js', '1.1');
+fileReady('training.js', '1.2');

@@ -921,4 +921,4 @@ onClick('timepreset', v => {
   else pickTemplate(kind, +x);
 });
 
-fileReady('timer.js', '1.1');
+fileReady('timer.js', '1.2');

@@ -8,6 +8,7 @@ const videoTiming = () => {
   return { step: 1 / f, k };
 };
 let videoMode = 'see',
+  videoTool = 'meas',
   drawingTool = '',
   drawnShapes = [],
   shapeInProgress = null,
@@ -17,16 +18,26 @@ function drawMode() {
   setHtml(
     byId('mode'),
     [
-      ['see', '見る・測る'],
+      ['see', '測る'],
       ['cmp', '比べる'],
+      ['vlog', '記録'],
     ]
       .map(m => `<button data-mode="${m[0]}" aria-pressed="${m[0] === videoMode}">${m[1]}</button>`)
       .join(''),
   );
-  byId('p-see').hidden = videoMode !== 'see';
-  byId('p-cmp').hidden = videoMode !== 'cmp';
-  byId('shared').hidden = videoMode === 'cmp';
-  if (videoMode !== 'see') setTool('');
+  ['see', 'cmp', 'vlog'].forEach(k => (byId('p-' + k).hidden = k !== videoMode));
+  setHtml(
+    byId('vtool'),
+    [
+      ['meas', '接地を測る'],
+      ['line', '線と角度'],
+    ]
+      .map(x => `<button data-videotool="${x[0]}" aria-pressed="${x[0] === videoTool}">${x[1]}</button>`)
+      .join(''),
+  );
+  byId('t-meas').hidden = videoTool !== 'meas';
+  byId('t-line').hidden = videoTool !== 'line';
+  if (videoMode !== 'see' || videoTool !== 'line') setTool('');
 }
 function setTool(t) {
   drawingTool = t;
@@ -229,7 +240,7 @@ mainVideo().onloadedmetadata = () => {
   byId('stage').style.maxWidth = `calc(62vh * ${r})`;
   byId('seek').max = v.duration || 1;
   byId('see').hidden = false;
-  byId('fpsR').textContent = '';
+  byId('fpsR').textContent = '実際の撮り方に合わせてください。';
   v.currentTime = 0.001;
 };
 mainVideo().ontimeupdate = () => {
@@ -295,15 +306,18 @@ const measureHtml = o =>
     .filter(x => x[1])
     .map(x => `<div>${x[0]}<b>${x[1].toFixed(x[2])}</b>${x[3]}</div>`)
     .join('')}</div>`;
+/* 人の走りでは出ない数字のときは、撮影の種類がちがうことが多い */
+const looksWrong = o => o.ct > 0.35 || o.ct < 0.06 || o.pitch > 6.5 || o.pitch < 1.5;
 function drawContactResult() {
   const o = measureContacts();
   setHtml(
     byId('kres'),
     contactMarks.length
-      ? `<p class="s up12">${contactMarks.map(m => (m.k === 'on' ? '着' : '離') + ' ' + (m.t / videoTiming().k).toFixed(3)).join('　')}</p>${measureHtml(o)}<p class="s">1コマ分の誤差は約${o.err.toFixed(3)}秒です。${o.err > 0.009 ? '接地時間は0.1秒前後と短いので、比べるなら120fps以上で撮ってください。' : ''}</p>`
+      ? `<p class="s up12">${contactMarks.map(m => (m.k === 'on' ? '着' : '離') + ' ' + (m.t / videoTiming().k).toFixed(3)).join('　')}</p>${measureHtml(o)}${looksWrong(o) ? '<p class="warn">走りとしては不自然な数字です。上の「撮影の種類」が、実際の撮り方と合っているか確かめてください。</p>' : ''}<p class="s">1コマ分の誤差は約${o.err.toFixed(3)}秒です。${o.err > 0.009 ? '接地時間は0.1秒前後と短いので、比べるなら120fps以上で撮ってください。' : ''}</p>`
       : '',
   );
   byId('k-save').hidden = !(o.ct || o.pitch);
+  byId('k-un').hidden = !contactMarks.length;
 }
 const addContactMark = k => {
   const t = mainVideo().currentTime;
@@ -392,23 +406,69 @@ byId('k-save').onclick = () =>
     if (k) {
       contactMarks = [];
       drawContactResult();
-      showToast('計測を保存しました');
+      showToast('計測を保存しました。「記録」に線グラフで残ります');
     }
   });
+/* 「接地 0.104秒　ピッチ 4.50」 */
+const measureText = m =>
+  [m.ct && `接地 ${m.ct.toFixed(3)}秒`, m.pitch && `ピッチ ${m.pitch.toFixed(2)}`, m.stride && `歩幅 ${m.stride.toFixed(2)}m`]
+    .filter(Boolean)
+    .join('　');
+const MEASURE_LINES = [
+  ['ct', '接地時間', 3, '秒。上にいくほど短い接地です。'],
+  ['pitch', 'ピッチ', 2, '歩/秒。上にいくほど速い回転です。'],
+  ['stride', '歩幅', 2, 'm。上にいくほど大きい歩幅です。'],
+  ['speed', '速度', 2, 'm/秒。上にいくほど速い走りです。'],
+];
+let measureLine = 'ct',
+  measurePicked = null;
 function drawMeasures() {
-  const l = listDocs('measures').sort((a, b) => b.at - a.at);
+  const all = listDocs('measures').sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at),
+    lines = MEASURE_LINES.filter(([k]) => all.some(m => m[k] > 0));
+  if (!lines.length) {
+    setHtml(
+      byId('meas'),
+      '<p class="empty">「測る」で計測を保存すると、接地時間やピッチの変化が線グラフになります。</p>',
+    );
+    return;
+  }
+  const [key, , digits, note] = lines.find(x => x[0] === measureLine) || lines[0],
+    l = all.filter(m => m[key] > 0),
+    values = l.map(m => m[key]),
+    lower = key === 'ct',
+    best = values.indexOf(lower ? Math.min(...values) : Math.max(...values));
   setHtml(
     byId('meas'),
-    l.length
-      ? l
-          .map(
-            m =>
-              `<div class="item"><div class="row sp"><b>${formatDate(m.date)}</b><span class="nw"><button class="txt" data-edit="measures/${m.id}">編集</button><button class="txt" data-remove="measures/${m.id}">削除</button></span></div>${m.memo ? `<p>${escapeHtml(m.memo)}</p>` : ''}${measureHtml(m)}<p class="s">誤差 約${m.err.toFixed(3)}秒</p></div>`,
-          )
-          .join('')
-      : '<p class="empty">動画を開いて計測すると、ここに残ります。</p>',
+    `<div class="seg">${lines.map(x => `<button data-measureline="${x[0]}" aria-pressed="${x[0] === key}">${x[1]}</button>`).join('')}</div>
+ <div id="measW" class="trend"><svg id="measS" role="img" aria-label="計測の線グラフ"></svg></div><p class="s">単位は${note}</p>
+ ${[...all]
+   .reverse()
+   .map(
+     m =>
+       `<div class="item" data-id="m-${m.id}"><div class="row sp"><b>${formatDate(m.date)}</b><span class="nw"><button class="txt" data-edit="measures/${m.id}">編集</button><button class="txt" data-remove="measures/${m.id}">削除</button></span></div>${m.memo ? `<p>${escapeHtml(m.memo)}</p>` : ''}${measureHtml(m)}<p class="s m0">誤差 約${(m.err || 0).toFixed(3)}秒</p></div>`,
+   )
+   .join('')}`,
   );
+  drawTrend(byId('measW'), byId('measS'), {
+    points: l.map((m, i) => ({ id: m.id, date: m.date, value: values[i], label: values[i].toFixed(digits) })),
+    best,
+    picked: measurePicked,
+    attribute: 'measurepoint',
+    lowerIsBetter: lower,
+    key: key + l.length,
+  });
 }
+onClick('measureline', k => {
+  measureLine = k;
+  drawMeasures();
+});
+document.addEventListener('click', e => {
+  const id = e.target.dataset?.measurepoint;
+  if (!id) return;
+  measurePicked = id;
+  drawMeasures();
+  document.querySelector(`[data-id="m-${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+});
 const compareVideos = [byId('cv0'), byId('cv1')];
 const compareOffsets = [0, 0];
 const compareUrls = [];
@@ -420,6 +480,8 @@ const compareUrls = [];
     compareVideos[i].src = compareUrls[i] = URL.createObjectURL(f);
     compareVideos[i].load();
     byId('cbox').hidden = false;
+    byId('ct' + i).textContent = `動画${i + 1}を変える`;
+    byId('ct' + i).parentElement.classList.add('opened');
   };
   compareVideos[i].onloadedmetadata = () => {
     byId('cs' + i).max = compareVideos[i].duration || 1;
@@ -498,6 +560,9 @@ byId('file').onchange = e => {
   if (videoUrl) URL.revokeObjectURL(videoUrl);
   videoUrl = URL.createObjectURL(file);
   byId('vbox').hidden = false;
+  byId('vintro').hidden = byId('filenote').hidden = true;
+  byId('filet').textContent = '別の動画を選ぶ';
+  byId('filebtn').classList.add('opened');
   byId('see').hidden = true;
   drawnShapes = [];
   contactMarks = [];
@@ -527,10 +592,17 @@ onClick('mode', m => {
   pauseVideos();
   videoMode = m;
   drawMode();
+  render();
+});
+onClick('videotool', t => {
+  videoTool = t;
+  drawMode();
+  if (t === 'line') setTool('line');
+  render();
 });
 onClick('tool', setTool);
 onClick('still', id => openStill(id));
 onClick('layout', setCompareLayout);
 onClick('nudge', v => nudgeCompare(...v.split('/').map(Number)));
 
-fileReady('video.js', '1.1');
+fileReady('video.js', '1.2');

@@ -51,9 +51,11 @@
   --ns: normal;
 }
 :root {
+  /* 左右の余白 */
+  --gut: max(5vw, 16px);
   /* 画面の一番上の、時計や電池が出る部分の高さ */
   --sat: env(safe-area-inset-top, 0px);
-  --cap: var(--track);
+  --cap: var(--bg);
   --page: none;
   --blur: none;
   --pane: var(--bg);
@@ -135,6 +137,16 @@ textarea {
 ::placeholder {
   color: var(--sub);
   opacity: 0.8;
+}
+/* iPhoneの日付欄は、そのままだと決まった幅より縮まず、右にはみ出す */
+input:is([type="date"], [type="time"]) {
+  -webkit-appearance: none;
+  appearance: none;
+  max-width: 100%;
+}
+input::-webkit-date-and-time-value {
+  margin: 0;
+  text-align: left;
 }
 textarea {
   min-height: 84px;
@@ -244,13 +256,7 @@ body::before {
   pointer-events: none;
 }
 
-/* ホーム画面から開いたとき：時計や電池の後ろに色を敷き、中身はその下から始める。
- * 起動直後に高さが0と返ることがあるので、ノッチのある縦長の画面では最低限の高さを決めておく */
-@media (orientation: portrait) and (min-aspect-ratio: 9/21) and (max-aspect-ratio: 10/19) {
-  .homeapp {
-    --sat: max(env(safe-area-inset-top, 0px), 50px);
-  }
-}
+/* ホーム画面から開いたとき：中身が時計や電池の後ろまで届く端末では、その部分を背景と同じ色でふさぐ */
 .homeapp body::after {
   content: "";
   position: fixed;
@@ -259,6 +265,9 @@ body::before {
   height: var(--sat);
   background: var(--cap);
   pointer-events: none;
+}
+.homeapp body.running::after {
+  background: var(--track);
 }
 .homeapp #rn {
   padding-top: calc(var(--sat) + 10px);
@@ -425,8 +434,8 @@ body::before {
 .seg.scroll {
   flex-wrap: nowrap;
   overflow-x: auto;
-  margin-inline: -16px;
-  padding-inline: 16px;
+  margin-inline: calc(-1 * var(--gut));
+  padding-inline: var(--gut);
   scrollbar-width: none;
 }
 .seg.scroll button {
@@ -437,6 +446,106 @@ body::before {
   background: color-mix(in srgb, var(--act) 15%, var(--bg));
   color: var(--act);
   font-weight: 700;
+}
+#v-rec .hero {
+  margin-top: 18px;
+}
+/* 文章の中に置く、文字だけのボタン */
+.linky {
+  min-height: 0;
+  margin: 0;
+  padding: 10px 0;
+}
+.bigbtn {
+  min-height: 56px;
+  font-size: 17px;
+}
+/* 動画：この画面で一番大きいボタン */
+.filebtn {
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-height: 64px;
+  margin-top: 14px;
+  padding: 10px;
+  border-radius: var(--br);
+  background: var(--fill);
+  color: var(--onfill);
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+.filebtn.opened {
+  min-height: 44px;
+  margin: 0 0 12px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+.filebtn > span {
+  margin: 0;
+  font-weight: inherit;
+}
+.filebtn input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.filebtn:focus-within {
+  outline: 3px solid var(--act);
+  outline-offset: 2px;
+}
+.vlist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vlist li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.vlist b,
+.vlist span {
+  display: block;
+}
+.vlist span {
+  color: var(--sub);
+  font-size: 14px;
+}
+.vtool {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+/* 今日の画面で、動画だけは色を敷いて目立たせる */
+.card.vid {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-block: 16px;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--r);
+  background: color-mix(in srgb, var(--act) 12%, var(--bg));
+}
+.card.vid + .card {
+  border-top: 1px solid var(--line);
+}
+.vid svg {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  fill: none;
+  stroke: var(--act);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.vid b {
+  font-size: 17px;
 }
 .hb h1,
 .hb > div {
@@ -476,12 +585,6 @@ body::before {
   min-height: 56px;
   padding-inline: 22px;
   font-size: 17px;
-}
-.qk .d {
-  grid-column: 1/-1;
-  font-size: 16px;
-  min-height: 44px;
-  font-weight: 400;
 }
 .c3 {
   display: grid;
@@ -654,6 +757,9 @@ details.fold {
 .nw .txt {
   margin-inline: 0;
   color: var(--sub);
+}
+.best {
+  color: var(--act);
 }
 .pb {
   display: flex;
@@ -1511,21 +1617,6 @@ label :is(input, select, textarea) {
   padding: 0;
   font-size: 18px;
 }
-.hbar {
-  display: block;
-  height: 6px;
-  margin: 6px 0;
-  border-radius: 3px;
-  background: var(--line);
-  overflow: hidden;
-}
-.hbar i {
-  display: block;
-  height: 100%;
-  background: var(--act);
-}
-
-
 /* 組の練習：80m → 3分 → 120m */
 .legs {
   display: flex;

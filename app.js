@@ -16,7 +16,7 @@ async function startApp() {
 const homeCards = () => {
   const usable = x => HOME_CARDS[x.k] && isFeatureOn(x.k),
     saved = (store.settings.main?.home || []).filter(usable),
-    missing = ['cond', 'quick', 'pb', 'menu', 'meet', 'club', 'lift', 'jog', 'body', 'cue']
+    missing = ['cond', 'quick', 'video', 'pb', 'menu', 'meet', 'club', 'lift', 'jog', 'body', 'cue']
       .filter(k => !saved.some(x => x.k === k))
       .map(k => ({ k, on: k !== 'body' && k !== 'cue' }))
       .filter(usable),
@@ -43,8 +43,12 @@ function drawHome() {
   const d = new Date(),
     t = todayISO(),
     s = sessionOf(t),
-    l = currentRecords(),
-    b = bestRecord(l),
+    raceBest = bestRecord(currentRecords('race')),
+    practiceBest = bestRecord(currentRecords('practice')),
+    // 大会の記録があれば、そちらを主役にする
+    b = raceBest || practiceBest,
+    l = currentRecords(raceBest ? 'race' : 'practice'),
+    measured = listDocs('measures').sort((x, y) => y.at - x.at)[0],
     g = currentGoal(),
     m = upcomingMeets()[0],
     q = listDocs('cues')
@@ -65,9 +69,12 @@ function drawHome() {
         .join(
           '',
         )}${EVENT_EDIT_BUTTON}</div><div class="qk"><input id="hq" inputmode="decimal" placeholder="${isRunEvent(currentEvent) ? '11.50' : escapeHtml(eventUnit(currentEvent) || '数値')}" aria-label="${escapeHtml(eventName(currentEvent))}の記録" autocomplete="off" value="${escapeHtml(quickInputValue)}"><button class="go">記録</button></div></form>`,
+    video: () =>
+      `<button class="card w vid" data-go="video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h12v12H3zM15 10.5l6-3.5v10l-6-3.5"/></svg><span><b>動画で走りを測る</b><span class="s block">${measured ? '前回　' + (measureText(measured) || formatDate(measured.date)) : '接地時間・ピッチ・歩幅・前傾の角度'}</span></span></button>`,
     pb: () =>
-      `<button class="card red w" data-open="rec/me"><span class="row sp"><span><span class="s">${escapeHtml(eventName(currentEvent))} 自己ベスト</span><span class="n" style="font-size:64px">${b ? b.time.toFixed(2) : '--'}</span><span class="s">${!b ? 'まだ記録がありません' : g ? (isGoalReached(b, g) ? '目標達成' : '目標まで あと' + Math.abs(b.time - g).toFixed(2) + eventUnit(currentEvent)) : 'グラフを見る'}</span>${b && g && goalPaceText(b, g) ? `<span class="s block">${escapeHtml(goalPaceText(b, g))}</span>` : ''}</span>${spark(l.slice(-12), b)}</span></button>`,
+      `<button class="card red w" data-open="rec/${raceBest ? 'race' : 'me'}"><span class="row sp"><span><span class="s">${escapeHtml(eventName(currentEvent))} ${raceBest ? '大会' : '練習'}ベスト</span><span class="n" style="font-size:64px">${b ? b.time.toFixed(2) : '--'}</span><span class="s">${!b ? 'まだ記録がありません' : g ? (isGoalReached(b, g) ? '目標達成' : '目標まで あと' + Math.abs(b.time - g).toFixed(2) + eventUnit(currentEvent)) : 'グラフを見る'}</span>${raceBest && practiceBest ? `<span class="s block">練習ベスト ${practiceBest.time.toFixed(2)}</span>` : ''}${b && g && goalPaceText(b, g) ? `<span class="s block">${escapeHtml(goalPaceText(b, g))}</span>` : ''}</span>${spark(l.slice(-12), b)}</span></button>`,
     meet: () =>
+      askResultHtml() +
       `<button class="card w" data-open="meet/day"><span class="s">${m ? escapeHtml(m.name) : '次の試合'}</span><span class="n">${m ? (daysLeft(m) ? daysLeft(m) + '<span style="font-size:18px"> 日</span>' : '今日') : '--'}</span></button>`,
     club: clubCardHtml,
     lift: liftHomeHtml,
@@ -156,15 +163,16 @@ function drawDiary() {
   }
   const B = {};
   listDocs('records').forEach(r => {
-    const b = B[r.dist];
-    if (isLegalWind(r) && (!b || isBetter(r, b))) B[r.dist] = r;
+    const k = r.dist + recordKind(r),
+      b = B[k];
+    if (isLegalWind(r) && (!b || isBetter(r, b))) B[k] = r;
   });
   listDocs('records').forEach(r => {
-    const p = B[r.dist]?.id === r.id;
+    const p = B[r.dist + recordKind(r)]?.id === r.id;
     add(
       r.date,
       'rec',
-      `<button class="ev ${p ? 'pb' : ''}" data-edit="records/${r.id}"><span class="s">${escapeHtml(eventName(r.dist))}${p ? '　自己ベスト' : ''}　${escapeHtml(r.how)}${isLegalWind(r) ? '' : '　追い風参考'}${r.meet ? '　' + escapeHtml(r.meet) : ''}</span><span class="n">${r.time.toFixed(2)}${isRunEvent(r.dist) ? '' : escapeHtml(eventUnit(r.dist))}</span>${escapeHtml(r.memo)}</button>`,
+      `<button class="ev ${p ? 'pb' : ''}" data-edit="records/${r.id}"><span class="tag">${KIND_NAMES[recordKind(r)]}</span> <span class="s">${escapeHtml(eventName(r.dist))}${p ? `　${KIND_NAMES[recordKind(r)]}ベスト` : ''}${isLegalWind(r) ? '' : '　追い風参考'}${r.meet ? '　' + escapeHtml([r.meet, raceText(r)].filter(Boolean).join('　')) : ''}</span><span class="n">${r.time.toFixed(2)}${isRunEvent(r.dist) ? '' : escapeHtml(eventUnit(r.dist))}</span>${escapeHtml(r.memo)}</button>`,
     );
   });
   listDocs('measures').forEach(m =>
@@ -248,9 +256,9 @@ function drawTabs(v) {
 }
 const NAV_ITEMS = [
   ['home', '今日', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z'],
-  ['rec', '記録', 'M5 20v-6M10 20V9M15 20v-8M20 20V5'],
+  ['rec', '記録', 'M4 20h16M4 15l5-5 4 3 7-8'],
+  ['video', '動画', 'M3 6h12v12H3zM15 10.5l6-3.5v10l-6-3.5'],
   ['menu', '練習', 'M9 6h12M9 12h12M9 18h12M3 6l1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2'],
-  ['clock', 'タイマー', 'M12 21a8 8 0 100-16 8 8 0 000 16M12 9v4l3 2M9 2h6'],
   ['more', 'もっと', 'M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z'],
 ];
 setHtml(
@@ -377,4 +385,4 @@ started = true;
 startTasks.forEach(fn => fn());
 showView('home');
 startApp();
-fileReady('app.js', '1.1');
+fileReady('app.js', '1.2');

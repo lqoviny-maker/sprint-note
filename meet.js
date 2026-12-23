@@ -11,14 +11,14 @@ function drawMeets() {
   const nx = upcomingMeets();
   setHtml(
     byId('meets'),
-    nx.length
+    askResultHtml() + (nx.length
       ? nx
           .map(
             m =>
               `<div class="item row sp"><span><b>${escapeHtml(m.name)}</b><br><span class="s">${formatDate(m.date)}　${escapeHtml(m.dist)}　あと${daysLeft(m)}日${m.memo ? '<br>' + escapeHtml(m.memo) : ''}</span></span><span class="nw"><button class="txt" data-edit="meets/${m.id}">編集</button><button class="txt" data-remove="meets/${m.id}">削除</button></span></div>`,
           )
           .join('')
-      : '<p class="empty">試合を登録すると、残り日数が今日の画面に出ます。</p>',
+      : '<p class="empty">試合を登録すると、残り日数が今日の画面に出ます。</p>'),
   );
 }
 const raceSteps = () => store.settings.main?.steps?.map(x => [x.m, x.t]) || DEFAULT_STEPS;
@@ -189,4 +189,4 @@ onChange('check', (i, el) =>
   saveChecklist(checklist().map((x, k) => (k == i ? { ...x, d: el.checked } : x))),
 );
 
-fileReady('meet.js', '1.1');
+fileReady('meet.js', '1.2');

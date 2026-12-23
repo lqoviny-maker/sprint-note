@@ -32,9 +32,12 @@ function sheetBlocks() {
       return `${x.getMonth() + 1}/${x.getDate()}（${WEEKDAYS[x.getDay()]}）`;
     };
   if (has('rec'))
-    for (const d of [...new Set([...eventList(), ...listDocs('records').map(r => r.dist)])]) {
+    for (const [d, kind] of [...new Set([...eventList(), ...listDocs('records').map(r => r.dist)])].flatMap(d => [
+      [d, 'race'],
+      [d, 'practice'],
+    ])) {
       const A = listDocs('records')
-          .filter(r => r.dist === d)
+          .filter(r => r.dist === d && recordKind(r) === kind)
           .sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at),
         l = A.filter(r => ok(r.date));
       if (!l.length) continue;
@@ -47,7 +50,7 @@ function sheetBlocks() {
         u = eventUnit(d),
         g = store.settings.main?.goals?.[d];
       B.push(
-        { t: 'h', x: eventName(d) },
+        { t: 'h', x: `${eventName(d)}　${KIND_NAMES[kind]}` },
         {
           t: 'k',
           v: [
@@ -80,6 +83,7 @@ function sheetBlocks() {
                 isRunEvent(d) && r.how,
                 r.wind != null && '風' + (r.wind > 0 ? '+' : '') + r.wind,
                 r.meet,
+                raceText(r),
                 r.memo,
                 recordDetails(r),
               ]
@@ -553,4 +557,4 @@ onClick('sheetperiod', p => {
   drawView();
 });
 
-fileReady('sheet.js', '1.1');
+fileReady('sheet.js', '1.2');

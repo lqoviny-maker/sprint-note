@@ -88,6 +88,9 @@ const SCHEMA = {
       how: [asText, '手動'],
       wind: [asNumber, null],
       meet: [asText, ''],
+      kind: [asText, ''],
+      round: [asText, ''],
+      rank: [asText, ''],
       memo: [asText, ''],
       sp: [asNumberMap, {}],
     },
@@ -226,4 +229,4 @@ function migrateData(data, version) {
   return data;
 }
 
-fileReady('schema.js', '1.1');
+fileReady('schema.js', '1.2');

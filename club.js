@@ -449,4 +449,4 @@ Object.assign(ACTIONS, {
   },
 });
 
-fileReady('club.js', '1.13');
+fileReady('club.js', '1.17');

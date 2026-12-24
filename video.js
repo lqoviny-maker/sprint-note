@@ -868,144 +868,6 @@ document.addEventListener('click', e => {
   drawMeasures();
   document.querySelector(`[data-id="m-${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 });
-const compareVideos = [byId('cv0'), byId('cv1')];
-const compareOffsets = [0, 0];
-const compareUrls = [];
-const compareFrames = [null, null];
-[0, 1].forEach(i => {
-  byId('cf' + i).onchange = e => {
-    const f = e.target.files[0];
-    if (!f) return;
-    if (compareUrls[i]) URL.revokeObjectURL(compareUrls[i]);
-    compareVideos[i].src = compareUrls[i] = URL.createObjectURL(f);
-    compareVideos[i].load();
-    compareFrames[i] = null;
-    readFrameTimes(f)
-      .then(t => (compareFrames[i] = t))
-      .catch(err => logError('コマの読み取り', err));
-    byId('cbox').hidden = false;
-    byId('ct' + i).textContent = `動画${i + 1}を変える`;
-    byId('ct' + i).parentElement.classList.add('opened');
-  };
-  compareVideos[i].onloadedmetadata = () => {
-    byId('cs' + i).max = compareVideos[i].duration || 1;
-    compareOffsets[i] = 0;
-    byId('cs' + i).value = 0;
-    compareVideos[i].currentTime = 0.001;
-  };
-  compareVideos[i].onerror = () => {
-    if (compareUrls[i]) showToast('動画' + (i + 1) + 'は開けない形式です');
-  };
-  byId('cs' + i).oninput = e => {
-    compareVideos.forEach(v => v.pause());
-    compareOffsets[i] = +e.target.value;
-    compareVideos[i].currentTime = compareOffsets[i];
-  };
-  compareVideos[i].onplay = compareVideos[i].onpause = () =>
-    (byId('c-pp').textContent = compareVideos.some(v => !v.paused) ? '停止' : '同時に再生');
-});
-const rewindCompare = () =>
-  compareVideos.forEach((v, i) => {
-    v.pause();
-    if (v.duration) v.currentTime = compareOffsets[i];
-  });
-byId('c-pp').onclick = () => {
-  if (compareVideos.some(v => !v.paused)) return compareVideos.forEach(v => v.pause());
-  if (compareVideos.some(v => v.duration && v.currentTime >= v.duration - 0.02)) rewindCompare();
-  compareVideos.forEach(v => {
-    if (v.duration) {
-      v.playbackRate = +byId('c-rate').value;
-      v.play().catch(() => {});
-    }
-  });
-};
-byId('c-rate').onchange = e => compareVideos.forEach(v => (v.playbackRate = +e.target.value));
-byId('c-re').onclick = rewindCompare;
-const stepCompare = n =>
-  compareVideos.forEach((v, i) => v.duration && stepFrame(v, n, compareFrames[i], 1 / 30));
-byId('c-bk').onclick = () => stepCompare(-1);
-byId('c-fw').onclick = () => stepCompare(1);
-const COMPARE_LAYOUTS = [
-  ['', '左右'],
-  ['v', '上下'],
-  ['ov', '重ねる'],
-];
-let compareLayout = '';
-const applyOverlay = () => {
-  const o = compareLayout === 'ov';
-  compareVideos[1].style.opacity = o ? byId('ovA').value : '';
-  compareVideos[1].style.transform = o
-    ? `translate(${byId('ovX').value}%,${byId('ovY').value}%) scale(${byId('ovS').value})`
-    : '';
-};
-function setCompareLayout(k) {
-  compareLayout = k;
-  byId('two').className = 'two ' + k;
-  byId('ovc').hidden = k !== 'ov';
-  setHtml(
-    byId('clay'),
-    COMPARE_LAYOUTS.map(
-      x => `<button data-layout="${x[0]}" aria-pressed="${x[0] === k}">${x[1]}</button>`,
-    ).join(''),
-  );
-  applyOverlay();
-}
-['ovA', 'ovS', 'ovX', 'ovY'].forEach(i => (byId(i).oninput = applyOverlay));
-const nudgeCompare = (i, n) => {
-  compareVideos.forEach(v => v.pause());
-  if (!compareVideos[i].duration) return;
-  compareOffsets[i] = Math.min(Math.max(0, compareOffsets[i] + n / (compareFrames[i] ? fpsOf(compareFrames[i]) : 30)), compareVideos[i].duration);
-  byId('cs' + i).value = compareOffsets[i];
-  compareVideos[i].currentTime = compareOffsets[i];
-};
-/* ---- 動画を開く ---- */
-let videoUrl = null;
-byId('file').onchange = async e => {
-  const file = e.target.files[0];
-  e.target.value = ''; // 同じ動画をもう一度選べるようにする
-  if (!file) return;
-  if (videoUrl) URL.revokeObjectURL(videoUrl);
-  videoUrl = URL.createObjectURL(file);
-  byId('vintro').hidden = byId('filenote').hidden = true;
-  byId('filet').textContent = '別の動画を選ぶ';
-  byId('filebtn').classList.add('opened');
-  byId('see').hidden = true;
-  drawnShapes = [];
-  contactMarks = [];
-  drawContactResult();
-  redrawInk();
-  mainVideo().src = videoUrl;
-  mainVideo().load();
-  mainFrames = null;
-  mainFps = 0;
-  drawShot();
-  const url = videoUrl;
-  let times = null,
-    fps = 0;
-  try {
-    times = await readFrameTimes(file);
-    fps = times ? fpsOf(times) : 0;
-  } catch (err) {
-    logError('コマの読み取り', err);
-  }
-  if (!fps) {
-    if (mainVideo().readyState < 1)
-      await new Promise(ok => mainVideo().addEventListener('loadeddata', ok, { once: true }));
-    fps = await measureFps(mainVideo()).catch(() => 30);
-  }
-  // 調べている間に、別の動画へ変えていたら捨てる
-  if (url !== videoUrl) return;
-  mainFrames = times;
-  mainFps = fps;
-  drawShot();
-  drawContactResult();
-  drawFrameNo();
-  if (shotOf() || byId('slow').value) openMeasure();
-};
-mainVideo().onerror = () => {
-  if (videoUrl) showToast('この動画形式は開けません。別の動画で試してください');
-};
-
 const pauseVideos = () => [mainVideo(), ...compareVideos].forEach(v => v.pause());
 addView('video', {
   draw() {
@@ -1017,10 +879,12 @@ addView('video', {
   leave() {
     pauseVideos();
     closeMeasure();
+    setFull(false);
   },
 });
 onStart(() => {
   setCompareLayout('');
+  drawClips();
   drawShot();
   drawMode();
   setTool('');
@@ -1028,6 +892,7 @@ onStart(() => {
 onClick('mode', m => {
   pauseVideos();
   videoMode = m;
+  if (m === 'cmp') fillCompare();
   drawMode();
   render();
 });
@@ -1039,7 +904,5 @@ onClick('videotool', t => {
 });
 onClick('tool', setTool);
 onClick('still', id => openStill(id));
-onClick('layout', setCompareLayout);
-onClick('nudge', v => nudgeCompare(...v.split('/').map(Number)));
 
-fileReady('video.js', '1.13');
+fileReady('video.js', '1.17');

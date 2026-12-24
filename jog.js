@@ -205,4 +205,4 @@ onClick('jogmetric', k => {
   render();
 });
 
-fileReady('jog.js', '1.13');
+fileReady('jog.js', '1.17');

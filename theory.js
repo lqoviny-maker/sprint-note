@@ -479,4 +479,4 @@ const SOURCES = {
   ],
 };
 
-fileReady('theory.js', '1.13');
+fileReady('theory.js', '1.17');

@@ -425,4 +425,4 @@ started = true;
 startTasks.forEach(fn => fn());
 showView('home');
 startApp();
-fileReady('app.js', '1.13');
+fileReady('app.js', '1.17');

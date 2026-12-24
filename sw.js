@@ -21,6 +21,7 @@ const FILES = [
   'condition.js',
   'timer.js',
   'video.js',
+  'clips.js',
   'meet.js',
   'club.js',
   'menulist.js',

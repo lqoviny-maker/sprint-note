@@ -262,6 +262,11 @@ ACTIONS.more = () => {
 };
 let previousView = 'more';
 ACTIONS.back = () => showView(previousView);
+/* はじめての案内から、同じ画面の入力欄へ動く */
+onClick('tipgo', id => {
+  byId(id)?.scrollIntoView({ block: 'center' });
+  byId(id)?.focus({ preventScroll: true });
+});
 /* ---- 画面 ---- */
 function drawTabs(v) {
   const { tabs } = VIEWS[v];
@@ -420,4 +425,4 @@ started = true;
 startTasks.forEach(fn => fn());
 showView('home');
 startApp();
-fileReady('app.js', '1.12');
+fileReady('app.js', '1.13');

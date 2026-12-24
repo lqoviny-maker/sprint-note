@@ -15,6 +15,7 @@ const FILES = [
   'texts.js',
   'theory.js',
   'dialogs.js',
+  'backup.js',
   'records.js',
   'training.js',
   'condition.js',

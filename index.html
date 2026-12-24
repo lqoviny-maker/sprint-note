@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon.png?v=1">
 <link rel="icon" href="icon.png?v=1">
 <link id="font" rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@700&display=swap">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 <script>
 /* iPhoneのホーム画面から開いたとき：時計や電池と重ならないように、上に帯を取る */
 document.documentElement.classList.add('site');
@@ -83,7 +83,7 @@ addEventListener('load', () => {
 
 <section id="v-more" hidden><div class="band"><div class="in">
  <div class="hb row"><h1>もっと</h1></div>
-<div class="mt"><button data-go="clock"><b>タイマー</b><span class="s">レスト・ストップウォッチ</span></button><button data-go="meet"><b>試合</b><span class="s">日程・持ち物・足合わせ</span></button><button data-clubopen="today" data-needs="club"><b>チーム練習</b><span class="s">予定・メニュー</span></button><button data-liftopen="today" data-needs="lift"><b>筋トレ</b><span class="s">重さ・回数・推移</span></button><button data-jogopen="list" data-needs="jog"><b>ランニング</b><span class="s">距離・時間・推移</span></button><button data-go="vol"><b>練習量</b><span class="s">週ごとの走った距離</span></button><button data-go="calc"><b>計算</b><span class="s">歩幅・風・手動と電動</span></button><button data-go="tech"><b>図鑑</b><span class="s">技術とドリル</span></button><button data-menulist="all"><b>一覧・印刷</b><span class="s">週ごと・写真・PDF</span></button><button data-go="set"><b>設定</b><span class="s">機能・デザイン・データ</span></button></div><button class="up18" id="morefeat" data-go="set">＋ チーム練習・筋トレ・ランニングも使う</button>
+<div class="mt"><button data-go="clock"><b>タイマー</b><span class="s">レスト・ストップウォッチ</span></button><button data-go="meet"><b>試合</b><span class="s">日程・持ち物・足合わせ</span></button><button data-clubopen="today" data-needs="club"><b>チーム練習</b><span class="s">予定・メニュー</span></button><button data-liftopen="today" data-needs="lift"><b>筋トレ</b><span class="s">重さ・回数・推移</span></button><button data-jogopen="list" data-needs="jog"><b>ランニング</b><span class="s">距離・時間・推移</span></button><button data-go="vol"><b>練習量</b><span class="s">週ごとの走った距離</span></button><button data-go="calc"><b>計算</b><span class="s">歩幅・風・手動と電動</span></button><button data-go="tech"><b>図鑑</b><span class="s">技術とドリル</span></button><button data-menulist="all"><b>一覧・印刷</b><span class="s">週ごと・写真・PDF</span></button><button data-go="backup"><b>バックアップ</b><span class="s">控え・機種変更</span></button><button data-go="set"><b>設定</b><span class="s">機能・デザイン</span></button></div><button class="up18" id="morefeat" data-go="set">＋ チーム練習・筋トレ・ランニングも使う</button>
 </div></div></section>
 
 <section id="v-view" hidden><div class="band"><div class="in">
@@ -95,10 +95,18 @@ addEventListener('load', () => {
 <div id="p-view-sheet" hidden><div data-help="view"></div><div class="seg scroll" id="vw1"></div><div class="seg scroll up8" id="vw2"></div><div class="row up14"><button class="go" data-act="toimg">写真で保存</button><button class="go" data-act="topdf">PDFで保存</button><button data-act="printpage" id="prn">印刷する</button><span class="s" id="vws" aria-live="polite"></span></div><div class="sheet" id="sheet"></div></div>
 </div></div></section>
 
+<section id="v-backup" hidden><div class="band"><div class="in">
+ <div class="hb row"><h1>バックアップ</h1><button class="back txt" data-act="back" aria-label="もどる">‹</button><button class="qm" data-act="help" aria-label="使い方"><span>？</span></button></div><div data-help="data"></div>
+ <div class="card soft" id="bkstate"></div>
+ <h2>控えを取る</h2><button class="go w100" data-act="exp">控えを保存する</button><p class="s up8">iPhoneでは、出てきた画面で「“ファイル”に保存」を選びます。iCloud DriveやGoogleドライブに置くと、スマホが壊れても残ります。</p><button class="txt" data-act="exptext">文字でコピーする</button>
+ <h2>控えから戻す</h2><button class="w100" data-act="imp">控えのファイルを選ぶ</button><p class="s up8">戻す前に中身を見せます。今ある記録は消えません。</p><button class="txt" data-act="imptext">文字を貼って戻す</button><input type="file" id="bkfile" accept=".json,application/json,text/plain" hidden>
+ <h2>機種を変えるとき</h2><ol class="steps"><li><b>前のスマホ</b>で「控えを保存する」を押し、クラウドに置くか、AirDrop・LINE・メールで新しいスマホに送ります。</li><li><b>新しいスマホ</b>でこのアプリのページを開き、ホーム画面に追加して、<b>そのアイコンから</b>開きます。</li><li>この画面の「控えのファイルを選ぶ」で、送ったファイルを選びます。</li></ol><p class="s">iPhoneでは、Safariで開いたときと、ホーム画面のアイコンから開いたときで、記録が別々になります。前のスマホの記録は、移ったのを確かめてから消してください。iPhoneとAndroidの間でも移せます。</p>
+</div></div></section>
+
 <section id="v-set" hidden><div class="band"><div class="in">
  <div class="hb row"><h1>設定</h1><button class="back txt" data-act="back" aria-label="もどる">‹</button><button class="qm" data-act="help" aria-label="使い方"><span>？</span></button></div>
 <h2>今日の画面</h2><button data-act="cards">出すものと順番を変える</button><h2>屋外表示</h2><p class="s">日ざしの下でも読めるように、白地に黒の太い枠だけにします。</p><div class="seg" id="sunset"></div><h2>使う機能</h2><p class="s">使うものだけ選びます。外しても、記録した中身は残ります。</p><div id="feat"></div><h2>デザイン</h2><div data-help="look"></div><div id="skins"></div><h2>使い方の「？」ボタン</h2><div class="seg" id="hset"></div><button class="up8" data-act="tipsagain">最初の使い方をもう一度見る</button>
- <h2>データ</h2><div data-help="data"></div><p id="dsize"></p><div class="row"><button data-act="exp">書き出す</button><button data-act="imp">読み込む</button><button data-act="checkupdate">更新を確かめる</button><button class="txt" data-act="errs">不具合の記録</button><button class="txt" data-act="files">ファイルの版</button></div>
+ <h2>データ</h2><p id="dsize"></p><button data-go="backup">バックアップと機種変更</button><div class="row up10"><button data-act="checkupdate">更新を確かめる</button><button class="txt" data-act="errs">不具合の記録</button><button class="txt" data-act="files">ファイルの版</button></div>
 </div></div></section>
 
 <section id="v-video" hidden><div class="band"><div class="in">
@@ -196,24 +204,25 @@ addEventListener('load', () => {
 <nav id="nav" aria-label="画面"></nav><button id="fab" aria-label="追加する" data-act="add">＋</button><div id="rn" role="dialog" aria-modal="true" aria-label="練習" hidden></div><dialog id="dlg" aria-labelledby="dlgt"></dialog><div id="tb" hidden><div class="in"><div class="tb1"><span id="tbl">レスト</span><b id="tbt"></b></div><div class="tb2"><button id="tbs">ストップ</button><button id="tbr">リセット</button><button id="tbp">+30秒</button><button id="tbx">中止</button></div></div></div><div id="toast" role="status" hidden></div>
 
 <!-- 役割ごとのファイル。上から順に読む -->
-<script defer src="base.js?v=15" data-part="base.js"></script>
-<script defer src="schema.js?v=15" data-part="schema.js"></script>
-<script defer src="texts.js?v=15" data-part="texts.js"></script>
-<script defer src="theory.js?v=15" data-part="theory.js"></script>
-<script defer src="dialogs.js?v=15" data-part="dialogs.js"></script>
-<script defer src="records.js?v=15" data-part="records.js"></script>
-<script defer src="training.js?v=15" data-part="training.js"></script>
-<script defer src="condition.js?v=15" data-part="condition.js"></script>
-<script defer src="timer.js?v=15" data-part="timer.js"></script>
-<script defer src="video.js?v=15" data-part="video.js"></script>
-<script defer src="meet.js?v=15" data-part="meet.js"></script>
-<script defer src="club.js?v=15" data-part="club.js"></script>
-<script defer src="menulist.js?v=15" data-part="menulist.js"></script>
-<script defer src="weight.js?v=15" data-part="weight.js"></script>
-<script defer src="jog.js?v=15" data-part="jog.js"></script>
-<script defer src="look.js?v=15" data-part="look.js"></script>
-<script defer src="sheet.js?v=15" data-part="sheet.js"></script>
-<script defer src="app.js?v=15" data-part="app.js"></script>
+<script defer src="base.js?v=16" data-part="base.js"></script>
+<script defer src="schema.js?v=16" data-part="schema.js"></script>
+<script defer src="texts.js?v=16" data-part="texts.js"></script>
+<script defer src="theory.js?v=16" data-part="theory.js"></script>
+<script defer src="dialogs.js?v=16" data-part="dialogs.js"></script>
+<script defer src="backup.js?v=16" data-part="backup.js"></script>
+<script defer src="records.js?v=16" data-part="records.js"></script>
+<script defer src="training.js?v=16" data-part="training.js"></script>
+<script defer src="condition.js?v=16" data-part="condition.js"></script>
+<script defer src="timer.js?v=16" data-part="timer.js"></script>
+<script defer src="video.js?v=16" data-part="video.js"></script>
+<script defer src="meet.js?v=16" data-part="meet.js"></script>
+<script defer src="club.js?v=16" data-part="club.js"></script>
+<script defer src="menulist.js?v=16" data-part="menulist.js"></script>
+<script defer src="weight.js?v=16" data-part="weight.js"></script>
+<script defer src="jog.js?v=16" data-part="jog.js"></script>
+<script defer src="look.js?v=16" data-part="look.js"></script>
+<script defer src="sheet.js?v=16" data-part="sheet.js"></script>
+<script defer src="app.js?v=16" data-part="app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.error(e)));

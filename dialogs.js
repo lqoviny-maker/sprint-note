@@ -1,6 +1,6 @@
 'use strict';
 /* dialogs.js
- * 追加・編集・削除の画面、書き出しと読み込み、使い方の表示
+ * 追加・編集・削除の画面、文字のコピー、使い方の表示
  */
 /* ---- 追加・編集・削除（全部この1つの画面で行う） ---- */
 const dialogEl = byId('dlg');
@@ -925,7 +925,7 @@ const openChecklistEditor = i => {
     i != null && (() => saveChecklist(checklist().filter((_, k) => k !== i))),
   );
 };
-/* ---- コピー・書き出し・読み込み ---- */
+/* ---- コピー（バックアップは backup.js） ---- */
 async function copyText(t, el) {
   try {
     await navigator.clipboard.writeText(t);
@@ -942,21 +942,6 @@ async function copyText(t, el) {
   }
   showToast('コピーしました');
 }
-async function saveFile(f) {
-  try {
-    if (navigator.canShare?.({ files: [f] })) {
-      await navigator.share({ files: [f] });
-      return;
-    }
-  } catch (e) {
-    if (e?.name === 'AbortError') return;
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(f);
-  a.download = f.name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
-}
 function openCopyDialog(t, d, x, b, done) {
   openDialog(
     dialogHead(t) +
@@ -972,24 +957,6 @@ function openCopyDialog(t, d, x, b, done) {
       done?.();
     };
 }
-ACTIONS.exp = () => {
-  const o = {};
-  for (const c in store) if (Object.keys(store[c]).length) o[c] = store[c];
-  const mk = q => JSON.stringify({ app: 'sprint-note', version: SCHEMA_VERSION, date: todayISO(), data: q }),
-    { stills, ...lite } = o,
-    n = stills ? Object.keys(stills).length : 0;
-  openCopyDialog(
-    '記録を書き出す',
-    'コピーして、移す先の「設定」→「読み込む」に貼り付けてください。メモアプリに貼っておけば控えにもなります。' +
-      (n ? `残した場面の画像${n}枚は、「ファイルに保存」のほうだけに入ります。` : ''),
-    mk(lite),
-    {
-      t: 'ファイルに保存',
-      f: () => saveFile(new File([mk(o)], `sprint-note-${todayISO()}.json`, { type: 'application/json' })),
-    },
-    () => saveSettings({ bk: todayISO(), bkN: countRecords() }),
-  );
-};
 ACTIONS.errs = () => {
   let l = [];
   try {
@@ -1005,75 +972,6 @@ ACTIONS.errs = () => {
     l.map(x => `${x.t} [${x.where}] ${x.m}`).join('\n') || 'なし',
   );
 };
-/* 記録・日誌・計測・気づきの件数 */
-const countRecords = () =>
-  ['records', 'sessions', 'measures', 'stills', 'club', 'lifts', 'runs', 'notes'].reduce(
-    (n, c) => n + Object.keys(store[c]).length,
-    0,
-  );
-/* しばらく書き出していないときに控えめに知らせる */
-function drawBackupReminder() {
-  const m = store.settings.main || {},
-    T = todayISO(),
-    D = [...listDocs('records').map(r => r.date), ...Object.keys(store.sessions)].filter(d => d <= T).sort(),
-    lim_ = m.bk ? dayAgo(30) : dayAgo(14),
-    fresh = countRecords() - (m.bkN || 0), // 前の書き出しから増えた件数
-    due = D.length && ((m.bk || D[0]) <= lim_ || fresh >= 20) && (!m.bkS || m.bkS <= T);
-  setHtml(
-    byId('bkup'),
-    due
-      ? `<div class="card soft up12"><b>記録の控えを取りませんか</b><p class="s" style="margin:4px 0 10px">${m.bk ? `最後に書き出したのは${formatDate(m.bk)}です。` : 'まだ一度も書き出していません。'}記録はこの端末の中だけにあります。</p><div class="row"><button class="go" data-act="exp">書き出す</button><button class="txt" data-act="bklater">1週間後にまた知らせる</button></div></div>`
-      : '',
-  );
-}
-ACTIONS.bklater = () => saveSettings({ bkS: dayAgo(-7) });
-ACTIONS.imp = () => {
-  openDialog(
-    dialogHead('記録を読み込む') +
-      `<p class="s gap10">書き出した文字を貼り付けるか、ファイルを選びます。同じ記録は上書きし、ほかの記録は残ります。</p><textarea id="ip" style="min-height:150px"></textarea><label class="up10">ファイル<input type="file" id="ipf" accept=".json,application/json,text/plain"></label><p id="dlge" role="alert" style="color:var(--act);margin:6px 0"></p><button class="go" id="ipg">読み込む</button>`,
-  );
-  byId('ipf').onchange = async e => {
-    const f = e.target.files[0];
-    if (f) byId('ip').value = await f.text();
-  };
-  byId('ipg').onclick = async e => {
-    let o;
-    try {
-      o = JSON.parse(byId('ip').value);
-      if (o.app !== 'sprint-note' || !isPlainObject(o.data)) throw Error('形が違う');
-    } catch (err) {
-      logError('copyDlg', err);
-      return (byId('dlge').textContent =
-        '書き出したデータではないようです。全部コピーできているか確認してください');
-    }
-    if (o.version > SCHEMA_VERSION)
-      return (byId('dlge').textContent =
-        '新しい版のアプリで書き出したデータです。このアプリを新しくしてから読み込んでください');
-    const l = [],
-      data = migrateData(o.data, o.version);
-    let skipped = 0;
-    for (const c in store) {
-      const { good, bad: broken } = normalizeCollection(c, data[c]);
-      skipped += broken;
-      for (const [id, v] of Object.entries(good))
-        if (/^[\w.~:@+-]{1,100}$/.test(id) && !/^\.+$/.test(id)) l.push([c, id, v]);
-        else skipped++;
-    }
-    if (!l.length) return (byId('dlge').textContent = '読み込める記録がありません');
-    if (!booted)
-      return (byId('dlge').textContent = '読み込み中です。少し待ってからもう一度押してください');
-    e.target.disabled = true;
-    for (const [c, id, v] of l) store[c][id] = v;
-    saveLocal(...l);
-    applyLook(store.settings.main?.look);
-    dialogEl.close();
-    render();
-    showToast(
-      `${l.length}件を読み込みました` +
-        (skipped ? `。形が合わない${skipped}件は除きました` : ''),
-    );
-  };
-};
 const helpMode = () => (store.settings.main?.help === 'off' ? 'off' : 'on');
 /* 初めての画面で1回だけ出す、短い使い方。「わかった」で消え、あとは「？」で見られる。
  * start は、まだ何も記録していない人だけに出す */
@@ -1081,9 +979,9 @@ const isNewcomer = () => !['records', 'sessions', 'measures'].some(c => Object.k
 const tipHtml = k => {
   if (!booted || helpMode() === 'off' || store.settings.main?.tips?.includes(k)) return '';
   if (k === 'start' && !isNewcomer()) return '';
-  const { title, more } = TIPS[k],
+  const { title, more, lead = '', foot = '' } = TIPS[k],
     steps = [...TIPS[k].steps, ...Object.keys(more || {}).filter(hasGroup).map(g => more[g])];
-  return `<div class="tip w"><b>${title}</b><ol>${steps.map(x => (Array.isArray(x) ? `<li><button class="txt" ${x[1]}>${x[0]}</button><span>${x[2]}</span></li>` : `<li>${x}</li>`)).join('')}</ol><button data-tipdone="${k}">わかった</button></div>`;
+  return `<div class="tip w"><b>${title}</b>${lead && `<p class="m0 up6">${lead}</p>`}<ol>${steps.map(x => (Array.isArray(x) ? `<li><button class="txt" ${x[1]}>${x[0]}</button><span>${x[2]}</span></li>` : `<li>${x}</li>`)).join('')}</ol>${foot && `<p class="s">${foot}</p>`}<button data-tipdone="${k}">わかった</button></div>`;
 };
 onClick('tipdone', k => saveSettings({ tips: [...(store.settings.main?.tips || []), k] }));
 ACTIONS.tipsagain = () => {
@@ -1132,4 +1030,4 @@ onClick('itemremove', v => {
   );
 });
 
-fileReady('dialogs.js', '1.12');
+fileReady('dialogs.js', '1.13');

@@ -244,14 +244,20 @@ function deleteWithUndo(f, msg) {
     for (const id of new Set([...Object.keys(B[c]), ...Object.keys(store[c])]))
       if (B[c][id] !== store[c][id]) L.push([c, id, B[c][id]]);
   if (!L.length) return;
-  showToast(msg || '削除しました');
+  showUndo(msg || '削除しました', () => {
+    L.forEach(([c, id, o]) => (o ? saveDoc(c, id, o) : deleteDoc(c, id)));
+    applyLook(store.settings.main?.look);
+    if (currentView === 'rec') render();
+  });
+}
+/* 知らせの横に「元に戻す」を7秒だけ出す */
+function showUndo(msg, undo) {
+  showToast(msg);
   clearTimeout(toastTimer);
   const b = document.createElement('button');
   b.textContent = '元に戻す';
   b.onclick = () => {
-    L.forEach(([c, id, o]) => (o ? saveDoc(c, id, o) : deleteDoc(c, id)));
-    applyLook(store.settings.main?.look);
-    if (currentView === 'rec') render();
+    undo();
     showToast('元に戻しました');
   };
   byId('toast').append(b);
@@ -367,4 +373,4 @@ const onStart = fn => startTasks.push(fn);
 const ACTIONS = {};
 onClick('act', (name, b) => ACTIONS[name](b));
 
-fileReady('base.js', '1.12');
+fileReady('base.js', '1.13');

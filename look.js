@@ -203,7 +203,7 @@ darkScheme.addEventListener('change', () => {
 function drawSettings() {
   const J = JSON.stringify(store).length;
   byId('dsize').textContent =
-    `記録の大きさ：約${J < 1024 ? 1 : Math.round(J / 1024)}KB（動画は含みません）${store.settings.main?.bk ? '　最後の書き出し：' + formatDate(store.settings.main.bk) : ''}`;
+    `記録の大きさ：約${J < 1024 ? 1 : Math.round(J / 1024)}KB（動画は含みません）${store.settings.main?.bk ? '　最後の控え：' + formatDate(store.settings.main.bk) : ''}`;
   setHtml(
     byId('feat'),
     FEATURES.map(
@@ -248,4 +248,4 @@ onChange('feature', (k, el) => {
   saveSettings({ feat: { ...store.settings.main?.feat, [k]: el.checked } });
 });
 
-fileReady('look.js', '1.12');
+fileReady('look.js', '1.13');

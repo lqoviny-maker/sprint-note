@@ -324,4 +324,4 @@ function repairStrayRests() {
       if (o.items?.slice(1).some(isStrayRest)) saveDoc(c, id, { ...o, items: joinStrayRests(o.items) });
 }
 
-fileReady('sections.js', '1.30');
+fileReady('sections.js', '1.31');

@@ -565,7 +565,29 @@ const chartResizeObserver = new ResizeObserver(() => {
 onStart(() => chartResizeObserver.observe(byId('cw')));
 /* 筋トレとランニングの線グラフ。上にいくほど良い記録
  * points [{ id, date, value, label }]　attribute 点を押したときの data-名前　key 変わると右端（最新）へ動かす */
-function drawTrend(box, svg, { points, best, picked, attribute, lowerIsBetter, key }) {
+/* 点が多いときは、新しいほうから CHART_DAYS 個。下のボタンで全部出せる */
+const trendAll = new Set();
+onClick('trendall', id => {
+  trendAll.has(id) ? trendAll.delete(id) : trendAll.add(id);
+  render();
+});
+function drawTrendMore(box, total) {
+  let b = document.querySelector(`[data-trendall="${box.id}"]`);
+  if (total <= CHART_DAYS) return b?.remove();
+  if (!b) {
+    b = document.createElement('button');
+    b.className = 'txt';
+    b.dataset.trendall = b.dataset.id = box.id;
+    box.after(b);
+  }
+  b.textContent = trendAll.has(box.id) ? `新しい${CHART_DAYS}回だけにする` : `前の分も出す（全部で${total}回）`;
+}
+function drawTrend(box, svg, { points: allPoints, best: bestAt, picked, attribute, lowerIsBetter, key }) {
+  drawTrendMore(box, allPoints.length);
+  const from = trendAll.has(box.id) ? 0 : Math.max(0, allPoints.length - CHART_DAYS),
+    points = allPoints.slice(from),
+    best = bestAt - from;
+  key += '/' + from;
   const V = box.clientWidth,
     H = 230;
   if (!V) return;
@@ -1013,4 +1035,4 @@ onChange('filter', (name, el) => {
   selectedRecordId = null;
   drawRecords();
 });
-fileReady('records.js', '1.30');
+fileReady('records.js', '1.31');

@@ -27,10 +27,22 @@ const saveLift = (d, changes) => saveDoc('lifts', d, { ...liftOf(d), ...changes 
 const saveLiftItem = (d, i, changes) =>
   saveLift(d, { items: liftOf(d).items.map((x, k) => (k === i ? { ...x, ...changes } : x)) });
 const hasSets = x => x.sets.length > 0;
-const liftDays = () =>
-  Object.keys(store.lifts)
-    .filter(d => liftOf(d).items.some(hasSets))
-    .sort();
+/* 記録のある日と、種目ごとの日。1セット記録するたびに何度も使うので、中身が変わるまで覚えておく */
+let liftIndex = { tick: -1 };
+function liftDates() {
+  if (liftIndex.tick !== storeTick || liftIndex.from !== store.lifts) {
+    const days = Object.keys(store.lifts)
+        .filter(d => liftOf(d).items.some(hasSets))
+        .sort(),
+      byName = new Map();
+    for (const d of days)
+      for (const name of new Set(liftOf(d).items.filter(hasSets).map(x => x.name)))
+        byName.has(name) ? byName.get(name).push(d) : byName.set(name, [d]);
+    liftIndex = { tick: storeTick, from: store.lifts, days, byName };
+  }
+  return liftIndex;
+}
+const liftDays = () => [...liftDates().days];
 const kg = x => String(Math.round(x * 100) / 100);
 const weightText = w => (w > 0 ? kg(w) + 'kg' : '自重');
 const topWeight = x => Math.max(...x.sets.map(s => s.w));
@@ -48,9 +60,7 @@ function setsLine(sets) {
 }
 /* d より前に、その種目をした一番近い日 */
 function lastLift(name, d) {
-  const day = liftDays()
-    .filter(k => k < d && liftOf(k).items.some(x => x.name === name && hasSets(x)))
-    .at(-1);
+  const day = liftDates().byName.get(name)?.findLast(k => k < d);
   return day ? { day, item: liftOf(day).items.find(x => x.name === name && hasSets(x)) } : null;
 }
 const daysBetween = (a, b) => Math.round((parseDate(b) - parseDate(a)) / 864e5);
@@ -511,12 +521,17 @@ onClick('liftrename', old =>
   askLiftName('種目の名前', old, async name => {
     if (name === old) return true;
     if (liftNames().includes(name) || doneLiftNames().includes(name)) return 'その種目はもうあります';
-    if (!(await saveSettings({ liftNames: liftNames().map(x => (x === old ? name : x)) }))) return false;
-    for (const d of Object.keys(store.lifts))
-      if (liftOf(d).items.some(x => x.name === old))
-        await saveLift(d, { items: liftOf(d).items.map(x => (x.name === old ? { ...x, name } : x)) });
+    if (!booted) return false;
     if (liftName === old) liftName = name;
+    // 何日分あっても、描き直しと保存は1回
+    changeMany(() => {
+      saveSettings({ liftNames: liftNames().map(x => (x === old ? name : x)) });
+      for (const d of Object.keys(store.lifts))
+        if (liftOf(d).items.some(x => x.name === old))
+          saveLift(d, { items: liftOf(d).items.map(x => (x.name === old ? { ...x, name } : x)) });
+    });
+    return true;
   }),
 );
 
-fileReady('weight.js', '1.30');
+fileReady('weight.js', '1.31');

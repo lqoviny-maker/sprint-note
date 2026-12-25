@@ -65,6 +65,9 @@ function drawDrawer() {
         : `<p class="empty">${DRAWER_EMPTY[drawerTab] || ''}</p>`
     }${drawerTab === 'sets' ? '<button class="txt" data-go="table">一覧表を直す・足す</button>' : ''}`,
   );
+  drawDrawerFoot();
+}
+function drawDrawerFoot() {
   byId('dwsay').textContent = drawerAdded ? `${drawerAdded}行 入れました` : '押すと、書く欄に入ります';
   byId('dwundo').hidden = drawerLast == null;
 }
@@ -101,7 +104,7 @@ ACTIONS.drawerundo = () => {
   setFreeText(drawerLast.text);
   drawerAdded = drawerLast.added;
   drawerLast = null;
-  drawDrawer();
+  drawDrawerFoot();
 };
 onClick('dwtab', k => {
   drawerTab = k;
@@ -120,7 +123,7 @@ onClick('dwadd', (i, button) => {
       : [now.trimEnd(), itemsAsLines(items)].filter(Boolean).join('\n'),
   );
   drawerAdded += items.length;
-  drawDrawer();
+  drawDrawerFoot();
   // 押したものが分かるように、少しの間だけ印を付ける
   button.classList.add('added');
   setTimeout(() => button.classList.remove('added'), 900);
@@ -154,4 +157,4 @@ onClick('dwadd', (i, button) => {
 }
 document.addEventListener('keydown', e => e.key === 'Escape' && !dialogEl.open && closeDrawer());
 
-fileReady('drawer.js', '1.30');
+fileReady('drawer.js', '1.31');

@@ -62,6 +62,7 @@ const prepareFiles = () =>
     .then(f => (readyFiles = f))
     .catch(err => logError('控えの写真', err));
 ACTIONS.exp = async () => {
+  await loadImages();
   let files = readyFiles;
   try {
     files ??= await filesForBackup();
@@ -119,7 +120,8 @@ function readBackup(text) {
   return { list, data, skipped, files: o.files, date: /^\d{4}-\d\d-\d\d$/.test(o.date) ? o.date : '' };
 }
 /* 中身を見せて、確かめてから戻す。今の記録とぶつかるものがあれば、どちらを残すか選べる */
-function confirmRestore(text) {
+async function confirmRestore(text) {
+  await loadImages();
   const r = readBackup(text);
   if (r.problem)
     return openDialog(dialogHead('戻せませんでした') + `<p>${r.problem}</p>`);
@@ -180,6 +182,7 @@ addView('backup', {
   leave: () => (readyFiles = null),
   draw: () => {
     if (!readyFiles) prepareFiles();
+    loadImages();
     const m = store.settings.main || {},
       fresh = Math.max(0, countRecords() - (m.bkN || 0)),
       now = backupSummary(store);
@@ -206,4 +209,4 @@ function drawBackupReminder() {
 }
 ACTIONS.bklater = () => saveSettings({ bkS: dayAgo(-7) });
 
-fileReady('backup.js', '1.30');
+fileReady('backup.js', '1.31');

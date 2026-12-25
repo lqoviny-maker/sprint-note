@@ -562,4 +562,4 @@ const nudgeCompare = (i, n) => {
 onClick('layout', setCompareLayout);
 onClick('nudge', v => nudgeCompare(...v.split('/').map(Number)));
 
-fileReady('clips.js', '1.30');
+fileReady('clips.js', '1.31');

@@ -93,21 +93,67 @@ const indexedDbRequest = (m, f) =>
 /* ---- 端末の中の保存 ----
  * 全体を1つの文字（S）で持ち、書くたびに番号（R）を1つ増やす。
  * 番号が自分の知っているものと違えば、別のタブが書いたということなので、
- * 先にそれを読み込み、自分の変更だけを重ねてから書く。上書きで消えることがない。 */
+ * 先にそれを読み込み、自分の変更だけを重ねてから書く。上書きで消えることがない。
+ *
+ * 残した場面の画像は大きいので、S には入れず「I:番号」に1枚ずつ置く。記録を1つ直すたびに書き直さないため。
+ * S の中では img を '@' と書いておく。画像と S は必ず同じ1回の書き込みで残すので、片方だけになることはない */
 const REVISION_KEY = APP_KEY + '-rev';
 let localRevision = 0;
 let unsavedChanges = []; // [種類, 番号, 中身（消したときは null）]
 const tabChannel = window.BroadcastChannel ? new BroadcastChannel(APP_KEY) : null;
+const IMAGE_KEY = 'I:',
+  IMAGE_ELSEWHERE = '@';
+const savedImages = new Map(); // 番号 → 端末に残し終えた画像
 const localJson = () => JSON.stringify({ version: SCHEMA_VERSION, ...store });
+/* 画像を除いた S の中身 */
+const localJsonWithoutImages = () =>
+  JSON.stringify({
+    version: SCHEMA_VERSION,
+    ...store,
+    stills: Object.fromEntries(Object.entries(store.stills).map(([id, x]) => [id, { ...x, img: IMAGE_ELSEWHERE }])),
+  });
+/* まだ手元にない画像を読む。読めなかったものは '@' のまま残し、記録は消さない */
+let imagesLoading = null;
+function loadImages() {
+  const ids = Object.keys(store.stills).filter(id => store.stills[id].img === IMAGE_ELSEWHERE);
+  if (!indexedDb || !ids.length) return imagesLoading || Promise.resolve();
+  const run = (async () => {
+    let found = 0;
+    for (const id of ids) {
+      const img = await indexedDbRequest('readonly', o => o.get(IMAGE_KEY + id));
+      if (typeof img !== 'string' || store.stills[id]?.img !== IMAGE_ELSEWHERE) continue;
+      store.stills[id] = { ...store.stills[id], img };
+      savedImages.set(id, img);
+      found++;
+    }
+    if (found) render();
+  })().catch(err => logError('場面の画像', err));
+  imagesLoading = run;
+  return run;
+}
+/* 消した場面の画像を、次に開いたときに片付ける（「元に戻す」のために、すぐには消さない） */
+async function cleanUpImages() {
+  if (!indexedDb) return;
+  for (const k of await indexedDbRequest('readonly', o => o.getAllKeys())) {
+    if (typeof k !== 'string' || !k.startsWith(IMAGE_KEY)) continue;
+    const id = k.slice(IMAGE_KEY.length),
+      made = parseInt(id.slice(0, 8), 36); // newId の前半は作った時刻
+    if (!store.stills[id] && made < Date.now() - 864e5) await indexedDbRequest('readwrite', o => o.delete(k));
+  }
+}
+/* 計算の結果を覚えておくための番号。中身が変わるたびに増える */
+let storeTick = 0;
+const openIndexedDb = () =>
+  new Promise((ok, ng) => {
+    const q = indexedDB.open(APP_KEY, 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('kv');
+    q.onsuccess = () => ok(q.result);
+    q.onerror = () => ng(q.error);
+  });
 async function loadLocal() {
   let raw = null;
   try {
-    indexedDb = await new Promise((ok, ng) => {
-      const q = indexedDB.open(APP_KEY, 1);
-      q.onupgradeneeded = () => q.result.createObjectStore('kv');
-      q.onsuccess = () => ok(q.result);
-      q.onerror = () => ng(q.error);
-    });
+    indexedDb = await openIndexedDb();
     navigator.storage?.persist?.().catch(() => {});
     raw = await indexedDbRequest('readonly', o => o.get('S'));
     localRevision = (await indexedDbRequest('readonly', o => o.get('R'))) || 0;
@@ -121,6 +167,7 @@ async function loadLocal() {
   }
   if (!raw) return false;
   const bad = adoptLocal(raw);
+  loadImages();
   if (!bad) return true;
   // 使えない件を外したときは、元の文字を別に取っておく
   logError('データの形', bad + '件を読み込めませんでした。元のデータは残してあります');
@@ -131,6 +178,7 @@ async function loadLocal() {
 function adoptLocal(raw) {
   const saved = JSON.parse(raw);
   const data = migrateData(saved, saved.version);
+  const known = store.stills; // 手元にある画像は、読み直さずに使う
   let badCount = 0;
   for (const c in store) {
     const { good, bad } = normalizeCollection(c, data[c]);
@@ -140,6 +188,9 @@ function adoptLocal(raw) {
   for (const [c, id, doc] of unsavedChanges)
     if (doc) store[c][id] = doc;
     else delete store[c][id];
+  for (const [id, x] of Object.entries(store.stills))
+    if (x.img === IMAGE_ELSEWHERE && known[id] && known[id].img !== IMAGE_ELSEWHERE) store.stills[id] = { ...x, img: known[id].img };
+  storeTick++;
   return badCount;
 }
 /* 別のタブが書いていたら読み直す */
@@ -156,6 +207,7 @@ async function refreshLocal() {
     if (!raw) return;
     localRevision = revision;
     adoptLocal(raw);
+    loadImages();
     applyLook(store.settings.main?.look);
     render();
   } catch (err) {
@@ -165,40 +217,100 @@ async function refreshLocal() {
 if (tabChannel) tabChannel.onmessage = refreshLocal;
 document.addEventListener('visibilitychange', () => document.hidden || refreshLocal());
 
+/* 変えたものを端末に残す。続けて何件も変えたときは、1回の書き込みにまとめる */
+let writeQueued = false;
 function saveLocal(...changes) {
+  storeTick++;
   unsavedChanges.push(...changes);
-  const batch = [...unsavedChanges];
-  const saved = merged => {
-    unsavedChanges = unsavedChanges.filter(x => !batch.includes(x));
-    tabChannel?.postMessage('changed');
-    if (merged) render();
-  };
-  const failed = err => {
-    localRevision = -1;
-    logError('SH', err);
-    showToast('保存できませんでした。端末の空き容量を確認してください');
-  };
-  if (!indexedDb) {
-    try {
-      const revision = +localStorage.getItem(REVISION_KEY) || 0,
-        other = revision !== localRevision && localStorage.getItem(STORAGE_KEY);
-      if (other) adoptLocal(other);
-      localStorage.setItem(STORAGE_KEY, localJson());
-      localStorage.setItem(REVISION_KEY, (localRevision = revision + 1));
-      saved(!!other);
-    } catch (err) {
-      failed(err);
-    }
-    return;
+  if (writeQueued) return;
+  writeQueued = true;
+  queueMicrotask(() => {
+    writeQueued = false;
+    writeLocal();
+  });
+}
+/* 書き込みに失敗したら、残せるまで知らせを出したままにして、くり返し試す。中身は画面に残っている */
+let retryTimer = 0;
+function showUnsaved() {
+  let box = byId('unsaved');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'unsaved';
+    box.setAttribute('role', 'alert');
+    document.body.append(box);
   }
+  setHtml(
+    box,
+    `<b>まだ端末に保存できていません</b><span>このまま閉じると、直前の${new Set(unsavedChanges.map(x => x[0] + '/' + x[1])).size}件が消えます。空き容量を確かめてください。</span><span class="row"><button data-act="retrysave">もう一度保存</button><button data-act="exp">控えを取る</button></span>`,
+  );
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(writeLocal, 15000);
+}
+function writeFailed(err) {
+  localRevision = -1;
+  logError('SH', err);
+  // 「記録しました」と並ばないようにする。「元に戻す」が付いたものは残す
+  if (!byId('toast').querySelector('button')) byId('toast').hidden = true;
+  showUnsaved();
+}
+function writeDone(batch, merged) {
+  unsavedChanges = unsavedChanges.filter(x => !batch.includes(x));
+  tabChannel?.postMessage('changed');
+  if (!unsavedChanges.length && byId('unsaved')) {
+    clearTimeout(retryTimer);
+    byId('unsaved').remove();
+    showToast('保存できました');
+  }
+  if (merged) {
+    loadImages();
+    render();
+  }
+}
+async function writeLocal() {
+  if (!unsavedChanges.length) return;
+  if (!indexedDb) return writeToLocalStorage();
+  try {
+    writeToIndexedDb();
+  } catch (err) {
+    // 裏に回っている間に、iPhoneが保存先とのつながりを切ることがある。つなぎ直してもう一度書く
+    logError('つなぎ直し', err);
+    try {
+      indexedDb = await openIndexedDb();
+      writeToIndexedDb();
+    } catch (err2) {
+      writeFailed(err2);
+    }
+  }
+}
+function writeToLocalStorage() {
+  const batch = [...unsavedChanges];
+  try {
+    const revision = +localStorage.getItem(REVISION_KEY) || 0,
+      other = revision !== localRevision && localStorage.getItem(STORAGE_KEY);
+    if (other) adoptLocal(other);
+    localStorage.setItem(STORAGE_KEY, localJson());
+    localStorage.setItem(REVISION_KEY, (localRevision = revision + 1));
+    writeDone(batch, !!other);
+  } catch (err) {
+    writeFailed(err);
+  }
+}
+function writeToIndexedDb() {
+  const batch = [...unsavedChanges];
   // 読む・重ねる・書くを1つの処理の中で行うので、ほかのタブが間に入らない
   const t = indexedDb.transaction('kv', 'readwrite'),
-    kv = t.objectStore('kv');
+    kv = t.objectStore('kv'),
+    images = [];
   let merged = false;
   kv.get('R').onsuccess = e => {
     const revision = e.target.result || 0;
     const write = () => {
-      kv.put(localJson(), 'S');
+      for (const [id, x] of Object.entries(store.stills))
+        if (x.img !== IMAGE_ELSEWHERE && savedImages.get(id) !== x.img) {
+          kv.put(x.img, IMAGE_KEY + id);
+          images.push([id, x.img]);
+        }
+      kv.put(localJsonWithoutImages(), 'S');
       kv.put((localRevision = revision + 1), 'R');
     };
     if (revision === localRevision) return write();
@@ -208,9 +320,13 @@ function saveLocal(...changes) {
       write();
     };
   };
-  t.oncomplete = () => saved(merged);
-  t.onabort = () => failed(t.error);
+  t.oncomplete = () => {
+    images.forEach(([id, img]) => savedImages.set(id, img));
+    writeDone(batch, merged);
+  };
+  t.onabort = () => writeFailed(t.error);
 }
+document.addEventListener('visibilitychange', () => unsavedChanges.length && !writeQueued && byId('unsaved') && writeLocal());
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const showToast = m => {
   const de = byId('dlge');
@@ -221,19 +337,42 @@ const showToast = m => {
   toastTimer = setTimeout(() => (byId('toast').hidden = true), 3200);
 };
 const listDocs = c => Object.entries(store[c]).map(([id, v]) => ({ ...v, id }));
+/* 何件もまとめて変える。画面の描き直しも保存も、最後に1回だけ */
+let batchDepth = 0,
+  batchDirty = false;
+function changeMany(f) {
+  batchDepth++;
+  try {
+    return f();
+  } finally {
+    batchDepth--;
+    if (!batchDepth && batchDirty) {
+      batchDirty = false;
+      render();
+    }
+  }
+}
+const renderAfterChange = () => {
+  storeTick++;
+  if (batchDepth) batchDirty = true;
+  else render();
+};
+/* 画面の中身はすぐ変わる。端末への書き込みは裏で行い、失敗したら showUnsaved が知らせて、くり返し試す */
 function saveDoc(c, id, o) {
   if (!booted) {
     showToast('保存データを読み込み中です。少し待ってからもう一度押してください');
     return Promise.resolve(false);
   }
   store[c][id] = o;
-  render();
+  renderAfterChange();
   saveLocal([c, id, o]);
   return Promise.resolve(true);
 }
 function deleteDoc(c, id) {
   delete store[c][id];
-  render();
+  // 元に戻したときに、画像も確実に書き直す
+  if (c === 'stills') savedImages.delete(id);
+  renderAfterChange();
   saveLocal([c, id, null]);
 }
 /* 消す操作はすぐ実行し、直後だけ元に戻せる */
@@ -242,14 +381,14 @@ function deleteWithUndo(f, msg) {
     return showToast('読み込み中です。少し待ってからもう一度押してください');
   const B = {};
   for (const c in store) B[c] = { ...store[c] };
-  f();
+  changeMany(f);
   const L = [];
   for (const c in store)
     for (const id of new Set([...Object.keys(B[c]), ...Object.keys(store[c])]))
       if (B[c][id] !== store[c][id]) L.push([c, id, B[c][id]]);
   if (!L.length) return;
   showUndo(msg || '削除しました', () => {
-    L.forEach(([c, id, o]) => (o ? saveDoc(c, id, o) : deleteDoc(c, id)));
+    changeMany(() => L.forEach(([c, id, o]) => (o ? saveDoc(c, id, o) : deleteDoc(c, id))));
     applyLook(store.settings.main?.look);
     if (currentView === 'rec') render();
   });
@@ -345,7 +484,13 @@ const onChange = (name, fn) => register(changeHandlers, '選択欄', name, fn);
 const onSubmit = (id, fn) => register(submitHandlers, 'フォーム', id, fn);
 document.addEventListener('click', e => {
   const b = e.target.closest('button');
-  if (!b) return;
+  if (!b) {
+    // グラフの点は <rect data-名前="値">。受け手があるものだけ動かす
+    const point = e.target.closest('svg rect'),
+      k = point && Object.keys(point.dataset).find(x => clickHandlers[x]);
+    if (k) clickHandlers[k](point.dataset[k], point);
+    return;
+  }
   const name = Object.keys(b.dataset).find(k => clickHandlers[k]);
   if (name) clickHandlers[name](b.dataset[name], b);
   else if (Object.keys(b.dataset).length && b.isConnected && !b.closest('dialog, #rn, #vm'))
@@ -376,5 +521,6 @@ const onStart = fn => startTasks.push(fn);
 /* data-act="名前" のボタンで動くもの。各ファイルが足していく */
 const ACTIONS = {};
 onClick('act', (name, b) => ACTIONS[name](b));
+ACTIONS.retrysave = () => writeLocal();
 
-fileReady('base.js', '1.30');
+fileReady('base.js', '1.31');

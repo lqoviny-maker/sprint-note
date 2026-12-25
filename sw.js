@@ -1,7 +1,7 @@
 // sw.js  オフラインで開くための係
 // ・保存した分をすぐ出し、電波があれば裏で新しいファイルを確認する
 // ・1つでも読めないファイルがあるときは入れ替えない（古い版と新しい版が混ざらない）
-// ・確認は1時間に1回まで（会場などで開くたびに通信しないように）。設定の「更新を確かめる」ならすぐ確認する
+// ・アプリを開いたときと、ほかのアプリから戻ったときに確かめる。確認は15分に1回まで（会場などで開くたびに通信しないように）。設定の「更新を確かめる」ならすぐ確認する
 // ・ファイルを足したときだけ、下の FILES に名前を足す。中身の更新では、ここは変えなくてよい
 const APP = 'spnote-open-app-v1';
 const FONTS = 'spnote-open-fonts-v1';
@@ -53,11 +53,13 @@ const fetchAll = mode =>
     }),
   );
 
+let replaced = false; // 前の版の上から入れ替えたか
 self.addEventListener('install', e => {
   e.waitUntil(
     fetchAll('reload')
       .then(async list => {
         const cache = await caches.open(APP);
+        replaced = !!(await cache.match('index.html'));
         await Promise.all(list.map(([name, res]) => cache.put(name, res)));
         await cache.put(CHECKED, new Response(String(Date.now())));
       })
@@ -75,7 +77,11 @@ self.addEventListener('activate', e => {
           keys.filter(k => k.startsWith('spnote-open-') && k !== APP && k !== FONTS).map(k => caches.delete(k)),
         ),
       )
-      .then(() => self.clients.claim()),
+      .then(() => self.clients.claim())
+      .then(async () => {
+        // 開いている画面は前の版のままなので、反映を勧める
+        if (replaced) for (const page of await self.clients.matchAll({ type: 'window' })) page.postMessage('updated');
+      }),
   );
 });
 
@@ -87,7 +93,7 @@ function sameBytes(a, b) {
 }
 
 // 全部そろって読めたときだけ、まとめて入れ替える
-const INTERVAL = 36e5;
+const INTERVAL = 9e5;
 async function update(now) {
   const cache = await caches.open(APP);
   const last = Number(await (await cache.match(CHECKED))?.text()) || 0;
@@ -105,6 +111,7 @@ async function update(now) {
   return true;
 }
 self.addEventListener('message', e => {
+  if (e.data === 'quiet') return e.waitUntil(update().catch(() => {}));
   if (e.data !== 'check') return;
   e.waitUntil(
     update(true)

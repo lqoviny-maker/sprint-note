@@ -293,4 +293,4 @@ async function cleanUpFiles() {
   }
 }
 
-fileReady('files.js', '1.30');
+fileReady('files.js', '1.31');

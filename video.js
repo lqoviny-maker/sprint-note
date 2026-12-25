@@ -915,4 +915,4 @@ onClick('videotool', t => {
 onClick('tool', setTool);
 onClick('still', id => openStill(id));
 
-fileReady('video.js', '1.30');
+fileReady('video.js', '1.31');

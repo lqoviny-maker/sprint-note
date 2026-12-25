@@ -14,6 +14,7 @@ async function startApp() {
   render();
   if (loadedCleanly) repairStrayRests();
   if (loadedCleanly) cleanUpFiles().catch(err => logError('写真の片付け', err));
+  if (loadedCleanly) cleanUpImages().catch(err => logError('画像の片付け', err));
 }
 /* 最初に出すのは、よく使うものだけ。チーム練習・筋トレ・ランニングは、使い始めると出る */
 const homeCards = () => {
@@ -430,8 +431,20 @@ ACTIONS.checkupdate = async () => {
   showToast('確かめています');
   worker.postMessage('check');
 };
-window.onUpdateChecked = result =>
-  showToast(result === 'latest' ? '最新の版です' : '確かめられませんでした。電波のある所で試してください');
+window.onUpdateChecked = async result => {
+  if (result !== 'latest') return showToast('確かめられませんでした。電波のある所で試してください');
+  // 新しい版は届いているのに、画面だけ前の版のままのことがある
+  const ready = await fetch('app.js')
+    .then(res => res.text())
+    .then(t => t.match(/fileReady\('app\.js', '([\d.]+)'\)/)?.[1])
+    .catch(() => null);
+  if (ready && ready !== SPRINT_FILES['app.js']) offerReload();
+  else showToast('最新の版です（' + SPRINT_FILES['app.js'] + '）');
+};
+/* ホーム画面のアプリは、閉じたつもりでも裏で動き続ける。戻ってきたときにも、新しい版がないか静かに確かめる */
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) navigator.serviceWorker?.controller?.postMessage('quiet');
+});
 ACTIONS.files = () =>
   openCopyDialog(
     'ファイルの版',
@@ -459,4 +472,4 @@ started = true;
 startTasks.forEach(fn => fn());
 showView('home');
 startApp();
-fileReady('app.js', '1.30');
+fileReady('app.js', '1.31');

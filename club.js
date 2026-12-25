@@ -466,4 +466,4 @@ async function startClub(group) {
   openWorkout('club');
 }
 
-fileReady('club.js', '1.30');
+fileReady('club.js', '1.31');

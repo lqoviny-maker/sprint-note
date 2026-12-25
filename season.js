@@ -88,4 +88,4 @@ onClick('seasonview', v => {
 });
 onClick('seasonfrom', v => saveSettings({ seasonFrom: +v }));
 
-fileReady('season.js', '1.30');
+fileReady('season.js', '1.31');

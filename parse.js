@@ -70,7 +70,16 @@ function tidyDetail(t, combo, before = '') {
   // 「つなぎ90秒　レスト10分」のように並んでいれば、あとのほうはセットの間
   return combo && /つなぎ\s*\d/.test(before + out) ? out.replace(/レスト(?=\s*\d)/g, 'セット間') : out;
 }
-function tidyRest(t, between) {
+/* 11"5（11秒5）や 1'05"3 のような設定タイムは、休む時間ではないので、書いてあるまま残す */
+const GOAL_TIME = /((?:\d{1,2}\s?['’′]\s?)?\d{1,2}(?:["”″]|''|’’)\d{1,2}(?![\d'’′"”″]|\s*(?:m|本|回|秒|分|セット|[×x])))/;
+const tidyRest = (t, between) =>
+  t
+    .split(GOAL_TIME)
+    .map((x, i) => (i % 2 ? x : tidyTimes(x, between)))
+    .join('')
+    .replace(/\s{2,}|　{2,}/g, '　')
+    .trim();
+function tidyTimes(t, between) {
   return t
     .replace(/(^|[\s　、,(（])r\s*[:：=]\s*(?:wb|w\.b\.?|ウォークバック|walk\s*back)/gi, '$1ウォークバック')
     .replace(/(\d+)\s*['’′]\s*(\d{1,2})\s*(?:["”″]|''|’’)/g, '$1分$2秒')
@@ -81,9 +90,7 @@ function tidyRest(t, between) {
     .replace(/(?:set|セット)\s*(?:間|rest)(?=[\s:：=]*\d)/gi, 'セット間')
     .replace(/(\d+)\s*sets?\b/gi, '$1セット')
     .replace(/(^|[\s　、,(（])(?:rest|rec(?:overy)?|r)\s*[:：=＝]?\s*(?=\d)/gi, `$1${between}`)
-    .replace(/(?:レペ(?:ティション)?間|本数?間|インターバル)\s*[:：=＝]?\s*(?=\d)/g, between)
-    .replace(/\s{2,}|　{2,}/g, '　')
-    .trim();
+    .replace(/(?:レペ(?:ティション)?間|本数?間|インターバル)\s*[:：=＝]?\s*(?=\d)/g, between);
 }
 const REST_LINE =
   /^[（(※・*]*\s*(?:レスト|休憩|休み時間|ウォークバック|WB|つなぎ|リカバリー|rest|r\s*[=:：]?\s*(?=\d)|r\s*[=:：]\s*(?=wb|w\.b|ウォーク|walk)|(?:セット|set|レペ|本数?)\s*間|インターバル\s*[:：=]?\s*\d|強度|設定|ペース|助走\s*\d)/i;
@@ -165,12 +172,15 @@ function readItems(text) {
   return parts.map(readItem).filter(x => x.name);
 }
 /* 年が書いていない日付は、今日に一番近い年にする */
-function nearestDate(y, mo, d) {
-  const now = new Date(),
-    pick = (y ? [+y] : [-1, 0, 1].map(k => now.getFullYear() + k))
-      .map(Y => new Date(Y, mo - 1, d))
-      .filter(x => x.getDate() === +d)
-      .sort((a, b) => Math.abs(a - now) - Math.abs(b - now))[0];
+const LOOK_BACK = 120; // これより前の日付は、来年の予定とみなす（12月に「7/1」と書いたら、次の7月）
+function nearestDate(y, mo, d, wd) {
+  const now = parseDate(todayISO()),
+    days = (y ? [+y] : [-1, 0, 1].map(k => now.getFullYear() + k)).map(Y => new Date(Y, mo - 1, d)).filter(x => x.getDate() === +d),
+    // 曜日も書いてあれば、曜日の合う年を選ぶ
+    sameDay = wd && !y ? days.filter(x => WEEKDAYS[x.getDay()] === wd) : [],
+    ago = x => (now - x) / 864e5,
+    cost = x => (ago(x) > LOOK_BACK ? 1000 : 0) + Math.abs(ago(x)),
+    pick = (sameDay.length ? sameDay : days).sort((a, b) => cost(a) - cost(b))[0];
   return pick ? toISODate(pick) : '';
 }
 const DATE_HEAD =
@@ -324,7 +334,7 @@ function parsePlan(text) {
       !/^(?:本|回|m|セット|×|%|kg)/.test(D[7]) &&
       (D[3] === '月' || D[6] || D[1] || !D[7] || /^(?:の|練習|メニュー|[】\])）])/.test(D[7]))
     ) {
-      const date = nearestDate(D[1], D[2], D[4]),
+      const date = nearestDate(D[1], D[2], D[4], D[6]),
         title = D[7].replace(/^[】\])）\s:：]+|[】\])）〉》>\s:：]+$/g, '').trim();
       if (date) {
         // 先に題名だけが書いてあったら、それに日付を足す
@@ -332,7 +342,6 @@ function parsePlan(text) {
         else start('', '', date);
         const place = title && !/^(?:の)?(?:部活|練習|メニュー|チーム)/.test(title) ? title : '';
         if (place && (hasReps(place) || /[、,]/.test(place))) add(place);
-        else if (title && !cur.name) cur.name = place ? '' : '';
         if (place && !hasReps(place) && !/[、,]/.test(place)) cur.title = place;
         continue;
       }
@@ -525,10 +534,29 @@ function readFree(text, before = []) {
     for (const { run, ...m } of readItems(body)) {
       // 本数などを変えただけの種目は、済みの印とタイムを引き継ぐ
       const old = take(x => x.name === m.name);
-      out.push({ ...(old && Object.fromEntries(['g', 'src', 'from', 'team', 'done', 'times', 'memo'].filter(k => old[k] !== undefined).map(k => [k, old[k]]))), ...m, sec });
+      out.push({ ...(old && keptFields(old, m)), ...m, sec });
     }
   }
   return out;
+}
+/* 書き直した種目に引き継ぐもの。
+ * やった記録（済み、タイム、終えた本数、メモ）と負荷の種類は、いつも残す。
+ * 手で決めた本数やレストは、文章のほうを書き換えていなければ残す。書き換えたら、新しい文章に合わせる */
+function keptFields(old, now) {
+  const pick = keys => Object.fromEntries(keys.filter(k => old[k] !== undefined).map(k => [k, old[k]])),
+    plain = m => ({ ...effectiveSets({ name: m.name, detail: m.detail, sec: old.sec }), m: metresPerRep({ name: m.name, detail: m.detail }) }),
+    a = plain(old),
+    b = plain(now),
+    same = k => JSON.stringify(a[k]) === JSON.stringify(b[k]);
+  return {
+    ...pick(['g', 'src', 'from', 'team', 'done', 'times', 'memo', 'c', 'q']),
+    ...(same('n') && pick(['n'])),
+    ...(same('r') && pick(['r'])),
+    ...(same('k') && pick(['k'])),
+    ...(same('m') && pick(['dm'])),
+    ...(same('parts') && pick(['parts', 'tp', 'p', 'walk'])),
+    ...(same('parts') && same('gaps') && pick(['gaps'])),
+  };
 }
 /* 決めた種目を、書き直せる文章に戻す */
 function freeText(items) {
@@ -544,4 +572,4 @@ const isEasyItem = m => /ジョグ|ジョギング|体操|ストレッチ|ウォ
 /* 組を選んで、自分の分だけにする。'' を選ぶと全員分 */
 const itemsForGroup = (items, g) => items.filter(m => !g || !m.g || m.g.split('・').includes(g));
 
-fileReady('parse.js', '1.30');
+fileReady('parse.js', '1.31');

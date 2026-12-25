@@ -144,4 +144,4 @@ function drawDiaryPage() {
   setHtml(byId('logview'), edit ? '' : diaryViewHtml(currentDay));
 }
 
-fileReady('diary.js', '1.30');
+fileReady('diary.js', '1.31');

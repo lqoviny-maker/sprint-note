@@ -8,7 +8,7 @@ let sheetPeriod = '90';
 const SHEET_KINDS = [
   ['all', '全部'],
   ['rec', '記録'],
-  ['menu', 'メニュー表'],
+  ['menu', 'メニュー一覧表'],
   ['log', '練習日誌'],
   ['club', 'チーム練習'],
   ['lift', '筋トレ'],
@@ -55,6 +55,7 @@ function sheetBlocks() {
           t: 'k',
           v: [
             ['自己ベスト', b ? b.time.toFixed(2) + u : '--'],
+            ...(kind === 'race' && seasonBests(A)[thisSeason()] ? [['今季ベスト', seasonBests(A)[thisSeason()].time.toFixed(2) + u]] : []),
             ['この期間の一番', p ? p.time.toFixed(2) + u : '--'],
             ['記録した数', l.length + '回'],
             ...(g ? [['目標', g.toFixed(2) + u]] : []),
@@ -95,7 +96,7 @@ function sheetBlocks() {
     }
   if (has('menu')) {
     const L = sortedSets().filter(x => x.items.length);
-    if (L.length || sheetKind === 'menu') B.push({ t: 'h', x: 'メニュー表' });
+    if (L.length || sheetKind === 'menu') B.push({ t: 'h', x: 'メニュー一覧表' });
     L.forEach(x =>
       B.push(
         { t: 's', x: (x.wd !== '' ? WEEKDAYS[x.wd] + '曜　' : '') + x.name },
@@ -116,7 +117,7 @@ function sheetBlocks() {
         },
       ),
     );
-    if (!L.length && sheetKind === 'menu') B.push({ t: 'p', x: 'まだメニュー表がありません。' });
+    if (!L.length && sheetKind === 'menu') B.push({ t: 'p', x: 'まだメニュー一覧表がありません。' });
   }
   if (has('log')) {
     const D = Object.keys(store.sessions)
@@ -563,4 +564,4 @@ onClick('sheetperiod', p => {
   drawView();
 });
 
-fileReady('sheet.js', '1.17');
+fileReady('sheet.js', '1.27');

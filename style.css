@@ -2492,3 +2492,884 @@ label :is(input, select, textarea) {
     break-after: avoid;
   }
 }
+
+/* ==================== 欄・その場で直す・見る画面・メニュー作成（1.18） ==================== */
+.sech {
+  margin: 18px 0 6px;
+}
+.sech h3,
+.hsec {
+  margin: 0;
+  font-size: 15px;
+  color: var(--act);
+}
+.hsec {
+  margin: 14px 0 2px;
+}
+.secq {
+  gap: 8px 14px;
+}
+.clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.two2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-block: 8px;
+}
+.hrow {
+  padding: 8px 0;
+}
+.off {
+  opacity: 0.55;
+}
+.eit,
+.il {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.eit input,
+.il input:first-child {
+  font-weight: 700;
+}
+.eit textarea {
+  min-height: 46px;
+  margin-top: 6px;
+}
+.il input + input {
+  margin-top: 6px;
+}
+.eb,
+.ilb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.eb button,
+.ilb button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 10px;
+  font-size: 14px;
+}
+.kindline {
+  margin-top: 14px;
+}
+.kindline + .fold {
+  margin-top: 0;
+}
+.placeb {
+  margin-top: 4px;
+  text-align: left;
+}
+#logtop {
+  margin-bottom: 4px;
+}
+.stackbtn .go {
+  width: 100%;
+}
+/* 貼り付けの確認 */
+.pvg {
+  margin: 10px 0 14px;
+}
+.pvg .seg {
+  margin-top: 6px;
+}
+.pvh {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.5em 44px;
+  gap: 6px;
+}
+.pvh.one {
+  grid-template-columns: 1fr;
+}
+.pvh button {
+  padding: 0;
+}
+.pvi {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.pvi .nw {
+  margin-top: 6px;
+  gap: 6px;
+}
+.pvi.open {
+  display: grid;
+  gap: 10px;
+}
+.pvi.open textarea {
+  min-height: 60px;
+}
+/* 写真・PDF */
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+.fthumb {
+  width: 84px;
+  padding: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 400;
+}
+.fthumb :is(img, i) {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 84px;
+  object-fit: cover;
+  object-position: top;
+  font-style: normal;
+}
+.fthumb span {
+  display: block;
+  padding: 2px 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bigpage {
+  display: block;
+  width: 100%;
+  margin-bottom: 10px;
+  background: #fff;
+}
+/* メニュー作成 */
+/* 練習中に見る画面：メニューだけを大きく出す */
+#rd {
+  --read: 21px;
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 0 max(18px, env(safe-area-inset-right, 0px)) 0 max(18px, env(safe-area-inset-left, 0px));
+}
+#rd > * {
+  max-width: 680px;
+  margin-inline: auto;
+}
+.rdtop {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: calc(var(--sat) + 8px) 0 8px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.rdtop > :first-child {
+  justify-self: start;
+}
+.rdtop > :last-child {
+  justify-self: end;
+  gap: 6px;
+}
+.rdtop .nw button {
+  min-width: 46px;
+  padding: 4px;
+}
+#rd h2 {
+  margin: 20px auto 4px;
+  font-size: calc(var(--read) * 0.8);
+  color: var(--act);
+}
+.rdi {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  font-weight: 400;
+  font-size: var(--read);
+  line-height: 1.45;
+}
+.rdi i {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--edge);
+  border-radius: 9px;
+  font-style: normal;
+  font-size: 20px;
+}
+.rdi i.dot {
+  width: 10px;
+  height: 10px;
+  margin: 11px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--act);
+}
+.rdi b,
+.rdd,
+.rdt {
+  display: block;
+}
+.rdi b {
+  font-size: 1.12em;
+}
+.rdi .tag {
+  font-size: 14px;
+}
+.rdn {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.82em;
+  color: var(--sub);
+  white-space: pre-wrap;
+}
+.rdt {
+  font: 700 1.1em/1.3 var(--num);
+}
+.rdi.d {
+  opacity: 0.5;
+}
+.rdi.d i {
+  background: var(--fill);
+  border-color: var(--fill);
+  color: var(--onfill);
+}
+.rdi[aria-pressed="true"] {
+  background: none;
+  color: inherit;
+}
+.rdi.now {
+  margin-inline: auto;
+  padding-inline: 12px;
+  border: 2px solid var(--act);
+  border-radius: var(--r);
+}
+.rdi.now + .rdi {
+  border-top: 0;
+}
+.rde {
+  padding: 24px 0;
+  font-size: var(--read);
+}
+.rdp {
+  padding-top: 20px;
+}
+.rdfoot {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg);
+}
+.rdfoot .go {
+  width: 100%;
+  min-height: 60px;
+  font-size: 19px;
+}
+#rn .rlh {
+  margin: 18px 0 0;
+  font-size: 16px;
+  color: var(--gold);
+}
+
+/* ==================== 矢印で下へ進むメニュー（1.19） ==================== */
+.flow {
+  margin-top: 14px;
+}
+.fl {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 14px;
+  padding: 0 0 30px;
+  font-size: 16px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.fl > * {
+  margin: 0;
+}
+.fl:last-child {
+  padding-bottom: 10px;
+}
+.fl input {
+  -webkit-appearance: none;
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid var(--edge);
+  border-radius: 50%;
+  background: var(--bg);
+  cursor: pointer;
+}
+.fl input:checked {
+  border-color: var(--fill);
+  background: var(--fill);
+}
+.fl input:checked::after {
+  content: "";
+  width: 8px;
+  height: 14px;
+  margin-top: -4px;
+  border: solid var(--onfill);
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg);
+}
+/* 丸と丸をつなぐ矢印 */
+.fl:not(:last-child)::before,
+.rdflow .rdi:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 37px;
+  bottom: 7px;
+  width: 2px;
+  background: var(--edge);
+}
+.fl:not(:last-child)::after,
+.rdflow .rdi:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 11px;
+  bottom: 7px;
+  width: 10px;
+  height: 10px;
+  border: solid var(--edge);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.fl.fd:not(:last-child)::before {
+  background: var(--act);
+}
+.fl.fd:not(:last-child)::after {
+  border-color: var(--act);
+}
+.fsec {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--act);
+  font-size: 14px;
+  font-weight: 700;
+}
+.fl b {
+  font-size: 17px;
+  line-height: 1.5;
+}
+.fdt {
+  display: block;
+}
+.fd b,
+.fd .fdt {
+  color: var(--sub);
+}
+.fd b {
+  font-weight: 500;
+}
+.fnow input {
+  border: 3px solid var(--act);
+}
+.fnow b {
+  font-size: 21px;
+}
+.fnow .fdt {
+  font-size: 18px;
+}
+.fnx {
+  margin-left: 10px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--act) 14%, var(--bg));
+  color: var(--act);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* 見やすく表示も、同じ矢印でつなぐ */
+.rdflow .rdi {
+  position: relative;
+  padding: 6px 0 34px;
+  border: 0;
+}
+.rdflow .rdi:not(:last-child)::before {
+  top: 44px;
+}
+.rdflow .rdi:last-child {
+  padding-bottom: 12px;
+}
+.rdflow .rdi i {
+  border-radius: 50%;
+}
+.rdflow .rdi.now {
+  padding-inline: 0;
+  border: 0;
+}
+.rdflow .rdi.now i {
+  border: 4px solid var(--act);
+}
+.rdflow .rdi.now b {
+  color: var(--act);
+}
+.rdflow .rdi.d {
+  opacity: 1;
+  color: var(--sub);
+}
+.pitem .previous {
+  margin: 0;
+}
+.mitem .done {
+  color: inherit;
+  text-decoration: none;
+}
+#sub-menu button {
+  padding-inline: 2px;
+}
+
+/* ==================== 文章で決める（1.20） ==================== */
+#freet {
+  min-height: 170px;
+  font-size: 18px;
+  line-height: 1.7;
+}
+#psess .w100 {
+  margin-bottom: 4px;
+}
+
+/* ==================== コピー・写真で保存（1.21） ==================== */
+.shpic {
+  max-height: 46vh;
+  margin-top: 12px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: #fff;
+}
+.shpic img {
+  display: block;
+  -webkit-touch-callout: default;
+  width: 100%;
+}
+.shrow {
+  flex-wrap: nowrap;
+}
+.shpick {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-weight: 400;
+}
+.shpick[aria-current] b {
+  color: var(--act);
+}
+.shrow > :last-child {
+  flex: none;
+}
+
+/* ==================== 今週の7日（1.23） ==================== */
+.wkstrip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.wkstrip button {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  min-height: 72px;
+  padding: 8px 0;
+  background: none;
+  font-weight: 400;
+}
+.wkstrip span {
+  color: var(--sub);
+  font-size: 13px;
+}
+.wkstrip b {
+  font: 700 20px/1.2 var(--num);
+}
+.wkstrip i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.wkstrip .plan {
+  border: 2px solid var(--act);
+}
+.wkstrip .did {
+  background: var(--act);
+}
+.wkstrip [aria-current] {
+  background: color-mix(in srgb, var(--act) 12%, var(--bg));
+}
+.card.red .n {
+  font-size: 40px !important;
+}
+.card.vid {
+  margin-block: 12px;
+  padding-block: 12px;
+}
+
+.sbrow {
+  display: grid;
+  gap: 2px;
+  margin: 10px 0 6px;
+}
+.sbt {
+  font: 700 38px/1.1 var(--num);
+}
+.sbitem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  border-width: 1px 0 0;
+  border-color: var(--line);
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  font-weight: 400;
+}
+.sbitem b {
+  font-weight: 700;
+}
+
+/* ==================== 日誌を読む画面・保存（1.24） ==================== */
+.savebar {
+  position: sticky;
+  bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 8px;
+  margin-top: 24px;
+  padding-block: 10px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+.savebar button {
+  min-height: 52px;
+}
+.timer .savebar {
+  bottom: calc(158px + env(safe-area-inset-bottom, 0px));
+}
+.dvh {
+  margin: 6px 0 4px;
+}
+.dvh h2 {
+  font-size: 21px;
+}
+.dvp {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.dvh + .dvp {
+  margin-top: 10px;
+}
+.dvp h3 {
+  margin: 0 0 8px;
+  color: var(--act);
+  font-size: 15px;
+}
+.dvp h4 {
+  margin: 12px 0 4px;
+  color: var(--sub);
+  font-size: 14px;
+  font-weight: 500;
+}
+.dvi {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 10px;
+  padding: 7px 0;
+}
+.dvi i {
+  width: 20px;
+  height: 20px;
+  margin-top: 4px;
+  border: 1.5px solid var(--edge);
+  border-radius: 50%;
+  color: var(--onfill);
+  font: 700 12px/17px var(--body);
+  text-align: center;
+}
+.dvi.y i {
+  border-color: var(--fill);
+  background: var(--fill);
+}
+.dvi b {
+  font-size: 17px;
+}
+.dvt {
+  font: 700 24px/1.35 var(--num);
+}
+.dvm {
+  margin: 0 0 8px;
+  font-size: 18px;
+  line-height: 1.8;
+}
+.dvr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 0 0 6px;
+}
+.dvr b {
+  font: 700 26px/1.2 var(--num);
+}
+.dvf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+}
+.dvf small {
+  display: block;
+  font-size: 14px;
+}
+.dvf b {
+  font-size: 19px;
+}
+.dvg {
+  margin: 10px 0 8px;
+  line-height: 2;
+}
+.dvg .tag {
+  font-size: 15px;
+}
+
+/* ==================== 練習タイム：1日に何本も（1.25） ==================== */
+.qhead {
+  margin-bottom: 8px;
+}
+.runs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.runs label {
+  color: var(--sub);
+}
+.runs input {
+  min-height: 54px;
+  padding-inline: 8px;
+  color: var(--ink);
+  font-size: 23px !important;
+  font-weight: 700;
+  text-align: center;
+}
+.runb {
+  flex-wrap: nowrap;
+  margin-top: 10px;
+}
+.runb button {
+  min-height: 52px;
+  white-space: nowrap;
+}
+.runl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.runl button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  min-width: 78px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.runl small {
+  font-size: 13px;
+}
+.runl b {
+  font: 700 22px/1.25 var(--num);
+}
+.runl i {
+  color: var(--act);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+}
+.runl .top {
+  border: 2px solid var(--act);
+}
+.runl .top b,
+.runtop {
+  color: var(--act);
+}
+.runline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  font: 700 20px/1.5 var(--num);
+}
+.runline i {
+  color: var(--sub);
+  font-style: normal;
+  font-weight: 400;
+}
+.runline .runtop {
+  font-size: 25px;
+}
+
+/* ==================== 左から出る一覧（1.27） ==================== */
+#dw {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+}
+.dwback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: #0007;
+}
+.dwin {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  width: min(86vw, 420px);
+  padding-top: var(--sat);
+  background: var(--bg);
+  animation: dwin 0.18s ease-out;
+}
+@keyframes dwin {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dwin {
+    animation: none;
+  }
+}
+.dwhead,
+.dwfoot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+}
+.dwhead {
+  justify-content: space-between;
+}
+.dwhead b {
+  font-size: 18px;
+}
+#dwbody {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px 20px;
+}
+#dwbody .tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+}
+.dwfoot {
+  padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+}
+#dwsay {
+  flex: 1;
+  color: var(--sub);
+  font-size: 15px;
+}
+.dwfoot .go {
+  min-width: 88px;
+}
+.dwb {
+  margin-bottom: 26px;
+}
+.dwb h3 {
+  font-size: 17px;
+}
+.dwa {
+  margin: 8px 0;
+}
+.dwa .go {
+  flex: 1;
+}
+.dwl {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 2px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+.dwl b,
+.dwl small {
+  display: block;
+}
+.dwl small {
+  font-weight: 400;
+}
+.dwl i {
+  flex: none;
+  color: var(--act);
+  font-size: 22px;
+  font-style: normal;
+}
+.dwl.added {
+  background: color-mix(in srgb, var(--act) 16%, var(--bg));
+}
+.dwon {
+  overflow: hidden;
+}
+/* 前の操作の知らせが、一覧に重ならないように */
+.dwon #toast {
+  display: none;
+}
+.dwopen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.dwopen svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--act);
+  stroke-width: 1.8;
+}

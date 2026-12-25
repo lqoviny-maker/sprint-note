@@ -30,10 +30,10 @@ const countRecords = (from = store) =>
     0,
   );
 /* 控えの文字。withImages が偽なら、残した場面の画像を省く */
-function backupText(withImages = true) {
+function backupText(withImages = true, files) {
   const o = {};
   for (const c in store) if (Object.keys(store[c]).length && (withImages || c !== 'stills')) o[c] = store[c];
-  return JSON.stringify({ app: 'sprint-note', version: SCHEMA_VERSION, date: todayISO(), data: o });
+  return JSON.stringify({ app: 'sprint-note', version: SCHEMA_VERSION, date: todayISO(), data: o, ...(files && Object.keys(files).length && { files }) });
 }
 const markBackedUp = () => saveSettings({ bk: todayISO(), bkN: countRecords() });
 /* 控えに入っているものを「記録12・日誌30日」のように言う */
@@ -44,6 +44,7 @@ const backupSummary = data =>
     ['measures', '動画の計測', '件'],
     ['stills', '残した場面', '枚'],
     ['club', 'チーム練習', '日'],
+    ['plans', '作ったメニュー', '件'],
     ['lifts', '筋トレ', '日'],
     ['runs', 'ランニング', '件'],
     ['marks', '足合わせ', '件'],
@@ -53,9 +54,23 @@ const backupSummary = data =>
     .map(x => x.join(''))
     .join('・');
 
+/* 押してすぐ保存の画面を出せるよう、メニューの写真は画面を開いたときに用意しておく */
+let readyFiles = null;
+const prepareFiles = () =>
+  usedFileIds().size &&
+  filesForBackup()
+    .then(f => (readyFiles = f))
+    .catch(err => logError('控えの写真', err));
 ACTIONS.exp = async () => {
+  let files = readyFiles;
+  try {
+    files ??= await filesForBackup();
+  } catch (err) {
+    logError('控えの写真', err);
+    showToast('メニューの写真を読めませんでした。写真を除いて控えを取ります');
+  }
   const how = await saveFile(
-    new File([backupText()], `sprint-note-${todayISO()}.json`, { type: 'application/json' }),
+    new File([backupText(true, files)], `sprint-note-${todayISO()}.json`, { type: 'application/json' }),
   );
   if (!how) return showToast('保存をやめました。控えはまだ取れていません');
   await markBackedUp();
@@ -66,7 +81,7 @@ ACTIONS.exptext = () => {
   openCopyDialog(
     '文字でコピーする',
     '自分あてのメールやメモに貼って残せます。戻すときは「文字を貼って戻す」に貼り付けます。' +
-      (n ? `残した場面の画像${n}枚は入りません。画像も残すなら、ファイルで保存してください。` : ''),
+      (n || usedFileIds().size ? `残した場面の画像${n}枚と、メニューの写真${usedFileIds().size}件は入りません。画像も残すなら、ファイルで保存してください。` : ''),
     backupText(false),
     null,
     markBackedUp,
@@ -101,7 +116,7 @@ function readBackup(text) {
       } else skipped++;
   }
   if (!list.length) return { problem: 'この控えには、戻せる記録がありません。' };
-  return { list, data, skipped, date: /^\d{4}-\d\d-\d\d$/.test(o.date) ? o.date : '' };
+  return { list, data, skipped, files: o.files, date: /^\d{4}-\d\d-\d\d$/.test(o.date) ? o.date : '' };
 }
 /* 中身を見せて、確かめてから戻す。今の記録とぶつかるものがあれば、どちらを残すか選べる */
 function confirmRestore(text) {
@@ -132,6 +147,12 @@ ${clash ? `<p class="s">同じ日や同じ記録で、中身が違うものが${
     };
     dialogEl.close();
     put(list);
+    restoreFiles(r.files, usedFileIds())
+      .then(render)
+      .catch(err => {
+        logError('写真を戻す', err);
+        showToast('記録は戻しましたが、メニューの写真を戻せませんでした。端末の空き容量を確認してください');
+      });
     showView('home');
     showUndo(`${list.length}件を戻しました` + (r.skipped ? `。形が合わない${r.skipped}件は除きました` : ''), () =>
       put(before),
@@ -156,7 +177,9 @@ ACTIONS.imptext = () => {
 
 /* ---- 画面とお知らせ ---- */
 addView('backup', {
+  leave: () => (readyFiles = null),
   draw: () => {
+    if (!readyFiles) prepareFiles();
     const m = store.settings.main || {},
       fresh = Math.max(0, countRecords() - (m.bkN || 0)),
       now = backupSummary(store);
@@ -183,4 +206,4 @@ function drawBackupReminder() {
 }
 ACTIONS.bklater = () => saveSettings({ bkS: dayAgo(-7) });
 
-fileReady('backup.js', '1.17');
+fileReady('backup.js', '1.27');

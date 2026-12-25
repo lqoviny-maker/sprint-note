@@ -1,7 +1,7 @@
 'use strict';
 /* club.js
  * チーム練習：曜日と時間、組・時期ごとのメニュー、ねらい、キツさ、振り返り、反省点
- * 自主練は training.js（日誌・メニュー表）。両方を並べる一覧は menulist.js
+ * 自主練は training.js（日誌・メニュー一覧表）。両方を並べる一覧は menulist.js
  *
  * store.clubslots  毎週の予定。{ wd 曜日, start, end, place, aims {時期: ねらい} }
  * store.club       1日1件の記録。日付が番号。
@@ -84,8 +84,12 @@ const clubMenuText = c =>
   clubMenus(c)
     .map(([g, t]) => (g ? `【${g}】\n${t}` : t))
     .join('\n');
+/* 部員に送る文章。書いたとおりの言葉で、日付と集合を上に付ける */
+function clubSendText(d) {
+  const slot = clubSlotsOf(d)[0];
+  return [`【${shortDate(d)}の練習メニュー】` + (slot ? `\n集合 ${[slot.start, slot.place].filter(Boolean).join('　')}` : ''), clubMenuText(clubOf(d))].join('\n\n');
+}
 const clubHeadText = c => [c.season, c.aim.trim(), c.themes.join('・')].filter(Boolean).join('　');
-const hasClubReview = d => !!(store.club[d]?.review || store.club[d]?.fix || store.club[d]?.hard);
 function saveClub(d, changes) {
   const next = { ...clubOf(d), ...changes };
   if (
@@ -95,6 +99,7 @@ function saveClub(d, changes) {
     next.review ||
     next.fix ||
     next.hard ||
+    next.files?.length ||
     next.off
   )
     return saveDoc('club', d, next);
@@ -114,15 +119,6 @@ const shortDate = d => {
   const x = parseDate(d);
   return `${x.getMonth() + 1}/${x.getDate()}（${WEEKDAYS[x.getDay()]}）`;
 };
-/* 前のチーム練習で書いた反省点。今日気をつけることとして上に出す */
-function lastClubFix(d) {
-  const day = Object.keys(store.club)
-    .filter(k => k < d && store.club[k].fix)
-    .sort()
-    .at(-1);
-  return day ? { day, fix: store.club[day].fix } : null;
-}
-
 /* いま書いている欄：'' は全員、それ以外は組の名前。選ぶまでは自分の組 */
 let clubPart = null;
 const shownPart = () =>
@@ -135,17 +131,12 @@ function drawClubDay() {
   const d = clubDay,
     c = clubOf(d),
     slots = clubSlotsOf(d),
-    last = lastClubFix(d),
     part = shownPart(),
     others = clubMenus(c).filter(x => x[0] !== part),
     area = (key, title, hint) =>
       `<label class="up14"><b>${title}</b><textarea id="club-${key}-${d}" data-clubtext="${d}/${key}" placeholder="${hint}">${escapeHtml(c[key])}</textarea></label>`;
   byId('cl-day').value = d;
-  const next = slots.length ? null : nextClubDay(d, 1),
-    meet = listDocs('meets')
-      .filter(m => m.date >= d && m.date <= dayAgo(-14, d))
-      .sort((a, b) => a.date.localeCompare(b.date))[0],
-    left = meet && Math.round((parseDate(meet.date) - parseDate(d)) / 864e5);
+  const next = slots.length ? null : nextClubDay(d, 1);
   setHtml(
     byId('clubD'),
     `<div class="card soft"><b class="cltime">${
@@ -163,25 +154,13 @@ function drawClubDay() {
     }${slots.length || c.off ? `<button class="txt" data-act="cluboff">${c.off ? '休みを取り消す' : 'この日は休みにする'}</button>` : ''}</div>` +
       (c.off
         ? ''
-        : `${last ? `<p class="warn up12"><b>前回の反省点</b>（${shortDate(last.day)}）<br><span class="prewrap">${escapeHtml(last.fix)}</span></p>` : ''}
- <h3 class="up18">練習メニュー<button class="txt" data-act="clubgroups">${clubGroups().length ? '組を編集' : '組に分ける'}</button></h3>${clubGroups().length ? `<div class="seg">${['', ...clubGroups()].map(g => `<button data-clubpart="${escapeHtml(g)}" aria-pressed="${g === part}">${escapeHtml(g || '全員')}${(g ? c.menus[g] : c.menu)?.trim() ? ' ✓' : ''}</button>`).join('')}</div>` : ''}
+        : ` <h3 class="up18">練習メニュー<button class="txt" data-act="clubgroups">${clubGroups().length ? '組を編集' : '組に分ける'}</button></h3>${clubGroups().length ? `<div class="seg">${['', ...clubGroups()].map(g => `<button data-clubpart="${escapeHtml(g)}" aria-pressed="${g === part}">${escapeHtml(g || '全員')}${(g ? c.menus[g] : c.menu)?.trim() ? ' ✓' : ''}</button>`).join('')}</div>` : ''}
  <textarea class="up8 clubmenu" id="club-menu-${escapeHtml(part)}-${d}" data-clubtext="${d}/${part ? 'menus/' + escapeHtml(part) : 'menu'}" aria-label="${escapeHtml(part || '全員')}のメニュー" placeholder="ジョグ 10分&#10;300m×3本 レスト10分&#10;流し 80m×2">${escapeHtml(part ? c.menus[part] || '' : c.menu)}</textarea>
  ${others.map(([g, t]) => `<p class="s prewrap up8 m0"><b>${escapeHtml(g || '全員')}</b>\n${escapeHtml(t)}</p>`).join('')}
- <div class="row up8"><button data-act="clubstart" ${clubRunText(c, part) ? '' : 'disabled'}>練習を始める</button><button class="txt" data-act="clubcopy">前のメニューを写す</button><button class="txt" data-act="clublist">一覧で見る</button></div>
- <details class="fold" data-id="club-aims"><summary>時期・ねらい・内容<span class="s block">${escapeHtml(clubHeadText(c))}</span></summary><h3>時期</h3><div class="seg">${toggles('clubseason', clubSeasons(), x => x === c.season)}</div>
- ${meet && c.season !== '大会前' && clubSeasons().includes('大会前') ? `<p class="s up6 m0">${escapeHtml(meet.name)}${left ? `まであと${left}日` : 'の日'}です。<button class="txt" data-clubseason="大会前">「大会前」にする</button></p>` : ''}
- <label class="up14"><b>ねらい</b><input id="club-aim-${d}" data-clubtext="${d}/aim" value="${escapeHtml(c.aim)}" placeholder="加速の強化" autocomplete="off"></label>
- <h3 class="up14">内容<button class="txt" data-act="clubthemes">言葉を編集</button></h3><div class="seg">${toggles('clubtheme', [...new Set([...clubThemes(), ...c.themes])], x => c.themes.includes(x))}</div></details>
- <h3 class="up18">キツさ　<span class="s">${c.hard ? c.hard + '　' + HARD_WORDS[c.hard] : '1が楽、10が限界'}</span></h3>
- <div class="hard" role="group" aria-label="キツさ">${HARD_WORDS.slice(1)
-   .map(
-     (w, i) =>
-       `<button data-hardness="${i + 1}" aria-pressed="${c.hard === i + 1}" aria-label="${i + 1} ${w}">${i + 1}</button>`,
-   )
-   .join('')}</div>
- ${area('review', '振り返り', 'よかったこと、感覚、タイムなど')}
- ${area('fix', '反省点', '次のチーム練習で直したいこと。次回、上に出ます')}
- ${c.fix.trim() ? '<button class="txt" data-act="clubcue">反省点を「意識」に入れる</button>' : ''}`) +
+ <div class="row two2 up8"><button data-act="clubstart" ${clubRunText(c, part) ? '' : 'disabled'}>練習を始める</button><button data-reader="${d}" ${clubRunText(c, part) || filesOf('club/' + d).length ? '' : 'disabled'}>見やすく表示</button></div>${clubMenus(c).length ? `<div class="row two2 up8"><button data-act="clubsend">LINEなどで送る</button><button data-menushare="c/${d}">写真で保存</button></div>` : ''}${filesHtml('club/' + d)}<div class="row"><button class="txt" data-act="clubcopy">前のメニューを写す</button><button class="txt" data-act="clubadd">ひな形から足す</button><button class="txt" data-act="clublist">一覧で見る</button></div>
+ ${c.hard ? `<p class="s up14 m0">キツさ ${c.hard}</p>` : ''}${c.aim.trim() ? `<p class="up8 m0"><span class="s">ねらい：</span>${escapeHtml(c.aim)}</p>` : ''}
+ ${c.review.trim() ? area('review', '振り返り', '') : ''}
+ ${c.fix.trim() ? area('fix', '反省点', '') : ''}`) +
       (store.club[d]
         ? `<div class="danger"><button class="txt" data-clubremove="${d}">この日のチーム練習の記録を消す</button></div>`
         : ''),
@@ -266,7 +245,7 @@ document.addEventListener('click', e => {
 /* 日記と過去の一覧で使う中身 */
 const clubText = c =>
   [
-    [clubMenus(c).length || c.themes.length ? clubHeadText(c) : '', 'head'],
+    [c.themes.length || c.aim.trim() ? clubHeadText(c) : '', 'head'],
     [clubMenuText(c), ''],
     [c.review, '振り返り：'],
     [c.fix, '反省点：'],
@@ -284,9 +263,7 @@ function clubCardHtml() {
     slots = clubSlotsOf(t),
     c = clubOf(t);
   if (c.off || (!slots.length && !store.club[t])) return '';
-  const end = slots.at(-1)?.end || slots.at(-1)?.start,
-    over = !end || minutesNow() >= minutesOfDay(end);
-  return `<button class="card w" data-clubopen="${t}"><span class="row sp"><b><span class="tag club">チーム練習</span> ${slots.map(s => escapeHtml(clubTimeText(s))).join(' / ')}</b><span class="s">${c.hard ? 'キツさ ' + c.hard : '開く'}</span></span><span class="s block up6">${escapeHtml(clubHeadText(c))}</span>${clubRunText(c, myGroup()) ? `<span class="prewrap block">${escapeHtml(clubRunText(c, myGroup()).split('\n').slice(0, 5).join('\n'))}</span>` : clubMenus(c).length ? '' : '<span class="block">メニューはまだ入っていません</span>'}${over && !hasClubReview(t) ? '<span class="tag up8">振り返りを書く</span>' : ''}</button>`;
+  return `<button class="card w" data-clubopen="${t}"><span class="row sp"><b><span class="tag club">チーム練習</span> ${slots.map(s => escapeHtml(clubTimeText(s))).join(' / ')}</b><span class="s">開く</span></span>${clubRunText(c, myGroup()) ? `<span class="prewrap block">${escapeHtml(clubRunText(c, myGroup()).split('\n').slice(0, 5).join('\n'))}</span>` : clubMenus(c).length || c.files?.length ? (c.files?.length ? '<span class="block">写真・PDFのメニューがあります</span>' : '') : '<span class="block">メニューはまだ入っていません</span>'}</button>`;
 }
 
 EDITORS.clubslots = {
@@ -420,33 +397,73 @@ Object.assign(ACTIONS, {
     );
   },
   clublist: () => openMenuList('club'),
+  /* 全部の組の分を、そのままLINEなどへ */
+  clubsend: async () => {
+    const text = clubSendText(clubDay);
+    try {
+      if (navigator.share) return await navigator.share({ text });
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      logError('メニューを送る', err);
+    }
+    // 共有の画面がない端末では、LINEの送る画面を開く
+    open('https://line.me/R/share?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  },
+  /* いま書いている組のメニューの下に足す */
+  clubadd: () => {
+    const d = clubDay,
+      part = shownPart(),
+      put = items => {
+        const c = clubOf(d),
+          now = (part ? c.menus[part] || '' : c.menu).trimEnd(),
+          t = [now, planBody(items)].filter(Boolean).join('\n\n');
+        deleteWithUndo(() => saveClub(d, part ? { menus: { ...c.menus, [part]: t } } : { menu: t }), 'メニューに足しました');
+      };
+    openOptions('どのメニューを足しますか', [
+      ...sortedSets()
+        .filter(t => t.items.length)
+        .map(t => ({ t: t.name, s: t.items.map(m => m.name).join('、'), f: () => put(t.items) })),
+      { h: 'よく使われるメニュー' },
+      ...PRESET_TEMPLATES.map(t => ({
+        t: t.name,
+        s: t.aim + '　' + t.items.map(x => x[1]).join('、'),
+        f: () => put(t.items.map(([sec, name, detail]) => ({ sec, name, detail: detail || '', note: '' }))),
+      })),
+    ]);
+  },
   clubgroups: () => editStringList('組', 'clubGroups', clubGroups()),
   clubseasons: () => editStringList('時期', 'clubSeasons', clubSeasons()),
   clubthemes: () => editStringList('内容の言葉', 'clubThemes', clubThemes()),
-  /* メニューの文章を日誌の種目に直し、全画面の練習で開く */
-  clubstart: async () => {
-    const d = clubDay,
-      items = parseMenu(clubRunText(clubOf(d), shownPart())).flatMap(x => x.items);
-    if (!items.length) return showToast('メニューを1行に1つずつ書いてください');
-    // 自主練に変えてあった種目も、ここから始めたらチーム練習に戻す
-    const saved = sessionOf(d).items,
-      now = saved.map(m => (m.from === 'club' ? asKind(m, true) : m)),
-      mine = now.filter(m => m.src === 'club');
-    // まだ始めていなければ、書き直した内容に入れ替える
-    // 同じ種目は、直したレストなどをそのまま引き継ぐ
-    const same = x => mine.find(m => m.name === x.name && m.detail === (x.detail || ''));
-    if (!items.every(same) && !mine.some(m => m.done || m.c || m.p || m.times?.length)) {
-      const ok = await updateSession(d, {
-        items: [
-          ...now.filter(m => m.src !== 'club'),
-          ...items.map(x => same(x) || freshItems([x], 'club')[0]),
-        ],
-      });
-      if (!ok) return;
-    } else if (saved.some(m => m.from === 'club') && !(await updateSession(d, { items: now }))) return;
-    currentDay = d;
-    openWorkout('club');
-  },
+  /* メニューの文章を日誌の種目に直し、全画面の練習で開く（startClub） */
+  clubstart: () => startClub(),
 });
+async function startClub(group) {
+  const d = clubDay,
+    blocks = parsePlan(clubRunText(clubOf(d), shownPart())),
+    groups = [...new Set(blocks.flatMap(b => b.groups))];
+  // 文章の中で組が分かれていて、自分の組が決まっていないときは選んでもらう
+  if (groups.length && !groups.includes(shownPart()) && group == null)
+    return openOptions('どの組で始めますか', [...groups.map(g => ({ t: g, s: '', f: () => startClub(g) })), { t: '全部', s: '', f: () => startClub('') }]);
+  const items = blocks.flatMap(b => itemsForGroup(b.items, group ?? shownPart()));
+  if (!items.length) return showToast('メニューを1行に1つずつ書いてください');
+  // 自主練に変えてあった種目も、ここから始めたらチーム練習に戻す
+  const saved = sessionOf(d).items,
+    now = saved.map(m => (m.from === 'club' ? asKind(m, true) : m)),
+    mine = now.filter(m => m.src === 'club');
+  // まだ始めていなければ、書き直した内容に入れ替える
+  // 同じ種目は、直したレストなどをそのまま引き継ぐ
+  const same = x => mine.find(m => m.name === x.name && m.detail === (x.detail || ''));
+  if (!items.every(same) && !mine.some(m => m.done || m.c || m.p || m.times?.length)) {
+    const ok = await updateSession(d, {
+      items: [
+        ...now.filter(m => m.src !== 'club'),
+        ...items.map(x => same(x) || freshItems([x], 'club')[0]),
+      ],
+    });
+    if (!ok) return;
+  } else if (saved.some(m => m.from === 'club') && !(await updateSession(d, { items: now }))) return;
+  currentDay = d;
+  openWorkout('club');
+}
 
-fileReady('club.js', '1.17');
+fileReady('club.js', '1.27');

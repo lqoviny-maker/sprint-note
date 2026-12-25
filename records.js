@@ -333,6 +333,7 @@ async function addQuickRecords(txt, date, memo) {
       wind: null,
       kind: 'practice',
       memo: memo || '',
+      ...(store.settings.main?.place && { place: store.settings.main.place }),
       at: Date.now() + i,
     };
     k = (await saveDoc('records', newId(), o)) && k;
@@ -340,19 +341,21 @@ async function addQuickRecords(txt, date, memo) {
   }
   if (k)
     showToast(
-      b && isBetter(q, b)
-        ? `練習ベスト更新。${Math.abs(b.time - q.time).toFixed(2)}${eventUnit(currentEvent)}`
-        : `${eventName(currentEvent)} ${v.map(t => t.toFixed(2)).join(' / ')} を記録しました`,
+      (b && isBetter(q, b)
+        ? `練習ベスト更新。${q.time.toFixed(2)}（${Math.abs(b.time - q.time).toFixed(2)}${eventUnit(currentEvent)}）`
+        : v.length > 1
+          ? `${v.length}本を記録しました。一番は ${q.time.toFixed(2)}`
+          : `${eventName(currentEvent)} ${q.time.toFixed(2)} を記録しました`),
     );
   return k;
 }
 /* 「予選　2位」 */
 const raceText = r => [r.round, r.rank && r.rank + (/^\d+$/.test(r.rank) ? '位' : '')].filter(Boolean).join('　');
 const windText = r => (r.wind != null ? '風 ' + (r.wind > 0 ? '+' : '') + r.wind.toFixed(1) : '');
-const recordRowHtml = (r, best) =>
+const recordRowHtml = (r, best, sbs = {}) =>
   r.menu
     ? `<div class="item row"><span class="t">${r.time.toFixed(2)}</span><span class="s">${formatDate(r.date)}${r.id === best?.id ? '　<b class="best">ベスト</b>' : ''}</span><span class="nw" style="margin-left:auto"><button class="txt" data-day="${r.date}">日誌を開く</button></span></div>`
-    : `<div class="item"><div class="row"><span class="t">${r.time.toFixed(2)}</span><span class="s">${formatDate(r.date)}${r.id === best?.id ? '　<b class="best">自己ベスト</b>' : ''}</span><span class="nw" style="margin-left:auto"><button class="txt" data-edit="records/${r.id}">編集</button><button class="txt" data-remove="records/${r.id}">削除</button></span></div>${
+    : `<div class="item"><div class="row"><span class="t">${r.time.toFixed(2)}</span><span class="s">${formatDate(r.date)}${r.id === best?.id ? '　<b class="best">自己ベスト</b>' : sbs[seasonOf(r.date)]?.id === r.id ? `　<b class="best">${seasonOf(r.date) === thisSeason() ? '今季ベスト' : seasonLabel(seasonOf(r.date)) + 'のベスト'}</b>` : ''}</span><span class="nw" style="margin-left:auto"><button class="txt" data-edit="records/${r.id}">編集</button><button class="txt" data-remove="records/${r.id}">削除</button></span></div>${
     [r.meet && `<b>${escapeHtml(r.meet)}</b>`, escapeHtml(raceText(r)), escapeHtml(r.memo)].filter(Boolean).join('　')
   }<span class="s block">${escapeHtml([windText(r), isLegalWind(r) ? '' : '追い風参考', recordDetails(r)].filter(Boolean).join('　'))}</span></div>`;
 /* 試合の日を過ぎたのに、まだ結果が入っていないもの */
@@ -410,19 +413,24 @@ function drawRecords() {
       )
       .join('') + EVENT_EDIT_BUTTON,
   );
-  byId('rqt').placeholder = eventHint(currentEvent);
+  setHtml(byId('rqf'), runFormHtml('r'));
   setHtml(byId('raceask'), askResultHtml());
   const kind = shownKind(),
     all = shownRecords(),
-    l = filteredRecords(),
+    every = filteredRecords(),
+    pb = bestRecord(every);
+  drawSeasons(every);
+  const l = seasonRecords(every),
     b = bestRecord(l),
     g = shownGoal(),
+    oneYear = /^\d+$/.test(seasonView),
+    sbs = kind === 'race' ? seasonBests(every) : {},
     legal = l.filter(isLegalWind),
     name = escapeHtml(eventName(currentEvent));
   drawSegments(l);
   drawFilter();
-  drawBestHistory(l);
-  const listKey = [currentEvent, kind, recordMenu].join('/');
+  drawBestHistory(every);
+  const listKey = [currentEvent, kind, recordMenu, seasonView].join('/');
   if (listKey !== recordListKey) {
     recordListKey = listKey;
     recordLimit = 30;
@@ -431,22 +439,24 @@ function drawRecords() {
   setHtml(
     byId('head'),
     b
-      ? `<div class="s">${practice && recordMenu ? escapeHtml(recordMenu) + '　' + name : name + 'の' + KIND_NAMES[kind]}ベスト</div><div class="big">${b.time.toFixed(2)}</div>${
+      ? `<div class="s">${practice && recordMenu ? escapeHtml(recordMenu) + '　' + name : name + 'の' + KIND_NAMES[kind]}${oneYear ? `　${seasonLabel(+seasonView)}の` : ''}ベスト</div><div class="big">${b.time.toFixed(2)}</div>${
           legal.length > 1 && b.id !== legal[0].id
             ? `<p class="s m0">最初の記録から ${b.time > legal[0].time ? '+' : '−'}${Math.abs(b.time - legal[0].time).toFixed(2)}${eventUnit(currentEvent)}</p>`
             : ''
-        }${g ? `<p class="m0">目標 ${g.toFixed(2)}　<b>${isGoalReached(b, g) ? '達成' : 'あと ' + Math.abs(b.time - g).toFixed(2)}</b>${goalPaceText(b, g) ? `<span class="s block">${escapeHtml(goalPaceText(b, g))}</span>` : ''}</p>` : ''}`
+        }${kind === 'race' ? (oneYear ? `<p class="s m0">${gapText(b, pb)}</p>` : seasonHeadHtml(every, pb)) : ''}${g ? `<p class="m0">目標 ${g.toFixed(2)}　<b>${isGoalReached(b, g) ? '達成' : 'あと ' + Math.abs(b.time - g).toFixed(2)}</b>${goalPaceText(b, g) ? `<span class="s block">${escapeHtml(goalPaceText(b, g))}</span>` : ''}</p>` : ''}`
       : '',
   );
+  // 練習は1日ごとにまとめ、その日の全部のタイムを出す
+  const grouped = practice && !recordMenu,
+    rows = (grouped ? byDay(l) : l.map(r => [r])).reverse();
   setHtml(
     byId('recs'),
     l.length
-      ? [...l]
-          .reverse()
+      ? rows
           .slice(0, recordLimit)
-          .map(r => recordRowHtml(r, b))
+          .map(day => (day.length > 1 ? runDayHtml(day, pb) : recordRowHtml(day[0], pb, sbs)))
           .join('') +
-        (l.length > recordLimit ? `<button class="w100 up12" data-act="morerecords">前の記録を見る（あと${l.length - recordLimit}件）</button>` : '')
+        (rows.length > recordLimit ? `<button class="w100 up12" data-act="morerecords">前の記録を見る（あと${rows.length - recordLimit}${grouped ? '日' : '件'}）</button>` : '')
       : `<p class="empty up12">${
           all.length
             ? 'この条件に合う記録はありません。'
@@ -455,7 +465,8 @@ function drawRecords() {
               : `${name}の練習の記録はまだありません。${isRunEvent(currentEvent) ? 'タイム' : '数字'}を入れて「記録」を押すと、線グラフになります。`
         }</p>`,
   );
-  drawChart(l, b, g);
+  drawChart(seasonView === 'years' ? [] : l, b, g);
+  byId('recs').hidden = seasonView === 'years';
 }
 function bestByDay(l) {
   const m = new Map();
@@ -465,16 +476,26 @@ function bestByDay(l) {
   });
   return [...m.values()];
 }
+const CHART_DAYS = 150;
+let chartAll = false;
+ACTIONS.chartall = () => {
+  chartAll = !chartAll;
+  render();
+};
 function drawChart(l, b, g) {
   const s = byId('chart'),
     cw = byId('cw'),
     H = 230;
   // 記録がないうちは、グラフの場所を取らない
   cw.hidden = byId('tip').hidden = !l.length;
-  if (!l.length) return (s._p = null);
+  if (!l.length) {
+    byId('chartall').hidden = true;
+    return (s._p = null);
+  }
   if (!cw.clientWidth) return;
   const V = cw.clientWidth,
-    D = bestByDay(l),
+    days = bestByDay(l),
+    D = chartAll ? days : days.slice(-CHART_DAYS),
     n = D.length,
     W = Math.max(V, n * 50),
     sl = W / Math.max(n, Math.min(6, V / 60)),
@@ -489,6 +510,8 @@ function drawChart(l, b, g) {
   s.style.width = W + 'px';
   s.setAttribute('viewBox', `0 0 ${W} ${H}`);
   let o = `<line x1="0" x2="${W}" y1="${bot}" y2="${bot}" stroke="var(--chalk)" opacity=".5"/>`;
+  byId('chartall').hidden = days.length <= CHART_DAYS;
+  byId('chartall').textContent = chartAll ? `新しい${CHART_DAYS}日だけにする` : `前の日も出す（全部で${days.length}日）`;
   const P = [];
   D.forEach((r, i) => P.push([sl * i + sl / 2, y(r.time)]));
   const si = D.findIndex(r => r.id === selectedRecordId);
@@ -503,10 +526,11 @@ function drawChart(l, b, g) {
   });
   if (g)
     o += `<line x1="0" x2="${W}" y1="${y(g)}" y2="${y(g)}" stroke="var(--gold)" stroke-width="2" stroke-dasharray="7 5"/>`;
-  setHtml(s, o);
+  if (s._o !== o) setHtml(s, o);
+  s._o = o;
   s._p = P;
   s._l = D;
-  const key = currentEvent + shownKind() + recordMenu + n;
+  const key = currentEvent + shownKind() + recordMenu + seasonView + n;
   if (cw._k !== key) {
     cw._k = key;
     cw.scrollLeft = W;
@@ -514,7 +538,7 @@ function drawChart(l, b, g) {
   const r = D.find(x => x.id === selectedRecordId),
     c = r ? l.filter(x => x.date === r.date).length : 0;
   byId('tip').textContent = r
-    ? `${formatDate(r.date)}　${r.time.toFixed(2)}${eventUnit(currentEvent)}${isRunEvent(currentEvent) ? `（${r.how}）` : ''}${c > 1 ? `　この日${c}本の中で一番` : ''}${r.meet ? '　' + r.meet : ''}${r.memo ? '　' + r.memo : ''}`
+    ? `${formatDate(r.date)}　${r.time.toFixed(2)}${eventUnit(currentEvent)}${isRunEvent(currentEvent) ? `（${r.how}）` : ''}${c > 1 ? `　この日は${c}本（${l.filter(x => x.date === r.date).map(x => x.time.toFixed(2)).join(' / ')}）` : ''}${r.meet ? '　' + r.meet : ''}${r.memo ? '　' + r.memo : ''}`
     : `上にいくほど${up ? '大きい' : '速い'}記録。${g ? '点線は目標。' : ''}点を押すと、その日の内容が出ます。`;
 }
 const pickChartPoint = e => {
@@ -527,7 +551,7 @@ const pickChartPoint = e => {
   });
   if (selectedRecordId !== s._l[m].id) {
     selectedRecordId = s._l[m].id;
-    const l = filteredRecords();
+    const l = seasonRecords(filteredRecords());
     drawChart(l, bestRecord(l), shownGoal());
   }
 };
@@ -535,7 +559,7 @@ const pickChartPoint = e => {
 byId('chart').addEventListener('click', pickChartPoint);
 byId('chart').addEventListener('pointermove', e => e.pointerType === 'mouse' && pickChartPoint(e));
 const chartResizeObserver = new ResizeObserver(() => {
-  const l = filteredRecords();
+  const l = seasonView === 'years' ? [] : seasonRecords(filteredRecords());
   drawChart(l, bestRecord(l), shownGoal());
 });
 onStart(() => chartResizeObserver.observe(byId('cw')));
@@ -560,7 +584,7 @@ function drawTrend(box, svg, { points, best, picked, attribute, lowerIsBetter, k
     `<line x1="0" x2="${W}" y1="200" y2="200" stroke="var(--line)"/><path d="M${values.map((v, i) => x(i) + ' ' + y(v)).join('L')}" fill="none" stroke="var(--act)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${points
       .map((p, i) => {
         const day = parseDate(p.date);
-        return `<circle cx="${x(i)}" cy="${y(p.value)}" r="${i === best || p.id === picked ? 8 : 5}" fill="var(--act)" stroke="var(--bg)" stroke-width="2"/><text x="${x(i)}" y="${y(p.value) - 14}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">${p.label}</text><text x="${x(i)}" y="220" text-anchor="middle" font-size="13" fill="var(--sub)">${day.getMonth() + 1}/${day.getDate()}</text><rect data-${attribute}="${p.id}" x="${x(i) - step / 2}" y="0" width="${step}" height="${H}" fill="transparent"/>`;
+        return `<circle cx="${x(i)}" cy="${y(p.value)}" r="${i === best || p.id === picked ? 8 : 5}" fill="var(--act)" stroke="var(--bg)" stroke-width="2"/><text x="${x(i)}" y="${y(p.value) - 14}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">${p.label}</text><text x="${x(i)}" y="220" text-anchor="middle" font-size="13" fill="var(--sub)">${p.under || `${day.getMonth() + 1}/${day.getDate()}`}</text><rect data-${attribute}="${p.id}" x="${x(i) - step / 2}" y="0" width="${step}" height="${H}" fill="transparent"/>`;
       })
       .join('')}`,
   );
@@ -588,6 +612,9 @@ const volumeZones = () => (hasGroup('jump') ? [...VOLUME_ZONES, '跳躍'] : VOLU
 function volumeZone(m) {
   if (m.q) return m.q;
   const n = m.name;
+  // アップとダウンの走りは、全力の本数に数えない
+  if (['up', 'down'].includes(m.sec) || isEasyItem(m)) return 'テンポ';
+  if (m.sec === 'drill') return 'ドリル';
   if (/テンポ|流し|ジョグ|ウォーク|ウィンド/.test(n)) return 'テンポ';
   // 跳躍の種目を選んでいる人には、跳躍の本数として数える
   if (/バウンディング|ジャンプ|ホッピング|跳/.test(n)) return hasGroup('jump') ? '跳躍' : 'その他';
@@ -986,12 +1013,4 @@ onChange('filter', (name, el) => {
   selectedRecordId = null;
   drawRecords();
 });
-onSubmit('rqf', async () => {
-  const input = byId('rqt'),
-    text = input.value;
-  input.blur();
-  if (await addQuickRecords(text)) input.value = '';
-  render();
-});
-
-fileReady('records.js', '1.17');
+fileReady('records.js', '1.27');

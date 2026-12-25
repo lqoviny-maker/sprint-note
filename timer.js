@@ -494,7 +494,7 @@ const effectiveSets = m => {
     q = fromDetail.parts ? fromDetail : parseCombo((m.name || '') + ' ' + (m.detail || '')),
     parts = m.parts?.length > 1 ? m.parts : m.parts ? [] : q.parts || [];
   if (parts.length < 2)
-    return { n: m.n ?? p.n ?? 1, r: m.r ?? q.set ?? p.r ?? 120, k: m.k ?? p.k ?? 0, parts: [], gaps: [] };
+    return { n: m.n ?? p.n ?? 1, r: m.r ?? q.set ?? p.r ?? (['up', 'down'].includes(m.sec) || isEasyItem(m) ? 0 : 120), k: m.k ?? p.k ?? 0, parts: [], gaps: [] };
   return {
     n: m.n ?? q.n ?? p.n ?? 1,
     r: m.r ?? q.set ?? (q.gap == null ? undefined : p.r) ?? 420,
@@ -551,12 +551,14 @@ function restSlot(m, e) {
   return p < e.gaps.length ? p : null;
 }
 const slotSeconds = (e, slot) => (slot == null ? e.r : e.gaps[slot]);
+const sectionRank = m => SECTIONS.findIndex(x => x[0] === sectionOf(m));
 const workoutItems = () =>
   (workout.w === 's' ? sessionOf(workout.d).items : store.sets[workout.w]?.items || [])
     .map((m, i) => [m, i])
     .filter(([m]) =>
-      !workout.src ? true : workout.src === 'own' ? m.src !== 'club' : m.src === workout.src,
-    );
+      m.hide ? false : !workout.src ? true : workout.src === 'own' ? m.src !== 'club' : m.src === workout.src,
+    )
+    .sort((a, b) => sectionRank(a[0]) - sectionRank(b[0]));
 const updateWorkoutItem = (i, o) =>
   updateSession(workout.d, {
     items: sessionOf(workout.d).items.map((m, k) => (k === i ? { ...m, ...o } : m)),
@@ -578,7 +580,7 @@ const viewButtons = () =>
   `<div class="row views">${autoRestButton()}${soundButton()}<button class="txt" data-act="outdoor" aria-pressed="${!!store.settings.main?.sun}">屋外表示</button></div>`;
 const applyOutdoor = () => document.documentElement.classList.toggle('sun', !!store.settings.main?.sun);
 ACTIONS.outdoor = () => saveSettings({ sun: !store.settings.main?.sun });
-/* w：'s' その日の全部、'club' チーム練習だけ、'own' 自主練だけ、それ以外はメニュー表の番号 */
+/* w：'s' その日の全部、'club' チーム練習だけ、'own' 自主練だけ、それ以外はメニュー一覧表の番号 */
 function openWorkout(w) {
   const src = w === 'club' || w === 'own' ? w : undefined;
   if (src) w = 's';
@@ -734,7 +736,8 @@ function drawWorkout() {
       `<div class="row sp"><button class="txt" data-workout="close">× 閉じる</button><span class="cnt" style="font-size:24px">${workout.w === 's' ? dn + ' / ' + l.length : l.length + '種目'}</span></div>${viewButtons()}<h1>${escapeHtml(name)}</h1>${helpMode() === 'on' ? '<button class="txt" data-helpone="run" style="align-self:flex-start;width:auto;margin-inline:0;padding-left:0">？ 進め方</button>' : ''}${workout.fin ? `<p class="de">おつかれさまでした。${dn === l.length ? '全部終わりました。' : dn + '種目を終えました。'}</p>` : ''}<div style="margin-block:12px 16px">${
         l
           .map(([m, i], p) => {
-            return `<div class="rl ${m.done ? 'd' : ''}"><b>${m.done ? '✓' : p + 1}</b><button class="go1" data-workout="go/${p}"><strong>${escapeHtml(m.name)}</strong>${escapeHtml(m.detail)}<span class="s block">${effectiveSets(m).n}${isCombo(effectiveSets(m)) ? 'セット' : '本'}${effectiveSets(m).k ? '　動く' + formatDuration(effectiveSets(m).k) : ''}${m.times?.length ? '　' + itemTimesText(m) : ''}</span></button>${restButton(workout.w + '/' + i, m)}<span class="nw"><button class="txt" data-itemedit="${workout.w}/${i}">編集</button><button class="txt" data-itemremove="${workout.w}/${i}">削除</button></span></div>`;
+            const head = l.some(x => sectionOf(x[0]) !== 'main') && (!p || sectionOf(l[p - 1][0]) !== sectionOf(m));
+            return `${head ? `<h2 class="rlh">${SECTION_NAMES[sectionOf(m)]}</h2>` : ''}<div class="rl ${m.done ? 'd' : ''}"><b>${m.done ? '✓' : p + 1}</b><button class="go1" data-workout="go/${p}"><strong>${escapeHtml(m.name)}${groupTag(m)}</strong>${escapeHtml(m.detail)}${m.note ? `<span class="s block prewrap">${escapeHtml(m.note)}</span>` : ''}<span class="s block">${effectiveSets(m).n}${isCombo(effectiveSets(m)) ? 'セット' : '本'}${effectiveSets(m).k ? '　動く' + formatDuration(effectiveSets(m).k) : ''}${m.times?.length ? '　' + itemTimesText(m) : ''}</span></button>${effectiveSets(m).r ? restButton(workout.w + '/' + i, m) : ''}<span class="nw"><button class="txt" data-itemedit="${workout.w}/${i}">編集</button><button class="txt" data-itemremove="${workout.w}/${i}">削除</button></span></div>`;
           })
           .join('') || '<p class="de">まだメニューがありません。</p>'
       }<button data-pick="${workout.w}">＋ メニュー</button></div>
@@ -760,7 +763,7 @@ function drawWorkout() {
   setHtml(
     R,
     `<div class="row sp"><button class="txt" data-workout="list">≡ 一覧</button><span class="cnt" style="font-size:24px">${p + 1} / ${l.length}</span><button class="txt" data-workout="more" aria-expanded="${!!workout.more}">${workout.more ? '閉じる' : 'くわしく'}</button></div>
- <h1>${escapeHtml(m.name)}</h1><div class="de">${escapeHtml(m.detail)}</div>
+ <h1>${escapeHtml(m.name)}</h1><div class="de">${escapeHtml(m.detail)}</div>${m.note ? `<p class="s prewrap">${escapeHtml(m.note)}</p>` : ''}
  <div class="row sp" style="flex-wrap:nowrap"><span class="cnt" style="font-size:30px;white-space:nowrap">${c} / ${e.n} ${combo ? 'セット' : '本'}</span><button class="txt" data-workout="undo" ${c || part ? '' : 'disabled'}>1本もどす</button></div>${combo ? `<div class="legs up6" aria-label="1セットの中身">${e.parts.map((x, i) => `<span class="${full || i < part ? 'y' : i === part ? 'now' : ''}">${x}m</span>`).join('')}</div>` : e.n <= 20 ? `<div class="dots up6">${Array.from({ length: Math.max(e.n, Math.min(c, 20)) }, (_, k) => `<i class="${k < c ? 'y' : ''}"></i>`).join('')}</div>` : ''}
  <div class="more" ${workout.more ? '' : 'hidden'}>${viewButtons()}
  <div class="row"><button data-workout="n-">本数 −</button><button data-workout="n+">本数 ＋</button><button data-itemedit="s/${workout.i}">メニューを編集</button><button data-restedit="s/${workout.i}">レストを編集</button></div>
@@ -830,6 +833,7 @@ function workoutAction(a) {
     closeWorkout();
     currentDay = d;
     showView('menu', 1);
+    setDiaryEdit(true);
   } else if (k === 'next') moveWorkoutItem(1);
   else if (k === 'prev') moveWorkoutItem(-1);
   else if (k === 'more') {
@@ -931,4 +935,4 @@ onClick('timepreset', v => {
   else pickTemplate(kind, +x);
 });
 
-fileReady('timer.js', '1.17');
+fileReady('timer.js', '1.27');

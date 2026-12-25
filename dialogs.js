@@ -120,13 +120,15 @@ const EDITORS = {
       ...(recordKind(b) === 'race'
         ? [['meet', '大会名', 'list', [...new Set([...listDocs('meets').map(m => m.name), ...listDocs('records').map(r => r.meet).filter(Boolean)])]]]
         : []),
-      ['time', isJumpEvent(b.dist) ? '記録（m）' : 'タイム・数値', 'num', eventHint(b.dist)],
+      ['time', recordKind(b) === 'practice' && !b.at ? '1本目' : isJumpEvent(b.dist) ? '記録（m）' : 'タイム・数値', 'num', eventHint(b.dist)],
+      // 練習を新しく入れるときは、何本か続けて入れられる
+      ...(recordKind(b) === 'practice' && !b.at ? [['t2', '2本目（任意）', 'num', ''], ['t3', '3本目（任意）', 'num', '']] : []),
       ['dist', '種目', 'sel', [...new Set([...eventList(), currentEvent])].map(d => [d, eventName(d)])],
       ['date', '日付', 'date'],
       ...(eventInfo(b.dist).wind ? [['wind', '風（任意）', '', '+0.5']] : []),
       ...(recordKind(b) === 'race'
         ? [
-            ['round', 'ラウンド', 'sel', [['', '選ばない'], '予選', '準決勝', '決勝', 'タイムレース決勝', '記録会']],
+            ['round', 'ラウンド', 'sel', [['', '選ばない'], '予選', '準決勝', '決勝', 'タイムレース決勝', '記録会', 'オープン']],
             ['rank', '順位（任意）', 'num', '2'],
           ]
         : []),
@@ -137,6 +139,7 @@ const EDITORS = {
         ? [['steps', '歩数・リズム（任意）', 'text', b.dist === '400H' ? '1〜6台目15歩、7台目から16歩' : '1台目まで8歩、後半で詰まる']]
         : []),
       ['memo', 'メモ', 'area', 'スタート、体調など'],
+      ['place', '場所', 'list', knownPlaces()],
       ['', 'もっとくわしく（任意）', 'fold'],
       ...(isJumpEvent(b.dist) ? [] : [['how', '計測', 'sel', ['手動', '電動']]]),
       ...splitKeys(b.dist, b.sp).map((k, i) => ['s' + i, `${splitLabel(k)}${k.endsWith('H') ? 'の着地' : '通過'}（任意）`, 'num', SPLIT_EXAMPLES[k] || '']),
@@ -155,20 +158,10 @@ const EDITORS = {
         ].map(x => (Array.isArray(x) ? x : [x, x])),
       ],
       ['sky', '天気', 'sel', [['', '選ばない'], ...skyOptions()]],
-      [
-        'place',
-        '場所',
-        'list',
-        [
-          ...new Set(
-            listDocs('records')
-              .map(r => r.place)
-              .filter(Boolean),
-          ),
-        ],
-      ],
     ],
     d: () => ({ dist: currentEvent, date: todayISO(), how: '手動' }),
+    // 練習の記録には、今の場所を先に入れておく（大会は会場が違うので入れない）
+    first: b => (recordKind(b) === 'practice' && store.settings.main?.place ? { place: store.settings.main.place } : {}),
     name: b => KIND_NAMES[recordKind(b)] + 'の記録',
     n: (v, b) => {
       const t = parseNumber(plainValue(v.dist, v.time)),
@@ -182,9 +175,12 @@ const EDITORS = {
       if (!v.date) return '日付を入れてください';
       if (p.some(([d, x], i) => (isFlatEvent(v.dist) && +d >= +v.dist) || x >= t || (i && x <= p[i - 1][1])))
         return '通過タイムは、距離の順に、ゴールより小さい数字で入れてください';
-      const o = Object.fromEntries(Object.entries(v).filter(([k]) => !/^s\d$/.test(k)));
+      const more = [v.t2, v.t3].filter(Boolean).map(x => parseNumber(plainValue(v.dist, x)));
+      if (more.some(x => !(x > 0 && x < 1e5) || valueProblem(v.dist, x))) return `2本目・3本目は数字で入れてください（例 ${eventHint(v.dist)}）`;
+      const o = Object.fromEntries(Object.entries(v).filter(([k]) => !/^(?:s\d|t2|t3)$/.test(k)));
       return {
         ...o,
+        more: more.map(x => Math.round(x * 100) / 100),
         time: Math.round(t * 100) / 100,
         wind: isNaN(w) ? null : w,
         sp: Object.fromEntries(p),
@@ -205,18 +201,27 @@ const EDITORS = {
       };
     },
     ok: (o, id, from) => {
+      const all = [o, ...(o.more || []).map(time => ({ ...o, time }))];
+      o = all.reduce((x, y) => (isBetter(y, x) ? y : x));
       const b = bestRecord(
         listDocs('records').filter(
           r => r.dist === o.dist && r.id !== id && recordKind(r) === (o.meet ? 'race' : 'practice'),
         ),
       );
+      // 自己ベストではなくても、今季ベストなら知らせる
+      const sb =
+        o.meet && seasonOf(o.date) === thisSeason() &&
+        seasonBests(listDocs('records').filter(r => r.dist === o.dist && r.id !== id && recordKind(r) === 'race'))[thisSeason()];
+      seasonView = 'all';
       setCurrentEvent(o.dist);
       activeTabs.rec = o.meet ? 'race' : 'me';
       // 大会当日の計算から残したら、次のレースのために欄を空にする
       if (from.fromCalc) clearRaceCalc();
       return b && isLegalWind(o) && isBetter(o, b)
         ? (o.meet ? '大会' : '練習') + 'ベスト更新。' + Math.abs(b.time - o.time).toFixed(2) + eventUnit(o.dist)
-        : '保存しました';
+        : sb && isLegalWind(o) && isBetter(o, sb)
+          ? '今季ベスト更新。' + Math.abs(sb.time - o.time).toFixed(2) + eventUnit(o.dist)
+          : '保存しました';
     },
   },
   meets: {
@@ -319,7 +324,7 @@ const EDITORS = {
     rm: id => (/^p\d+$/.test(id) ? saveDoc('drills', id, { hide: true }) : deleteDoc('drills', id)),
   },
   sets: {
-    t: 'メニュー表のセット',
+    t: 'メニュー一覧表に登録',
     f: () => [
       ['name', '名前', 'text', '加速の日'],
       ['wd', '曜日', 'sel', [['', '決めない'], ...[1, 2, 3, 4, 5, 6, 0].map(i => [i, WEEKDAYS[i] + '曜'])]],
@@ -361,6 +366,7 @@ function openEditor(c, id, pre, draft) {
   const E = EDITORS[c],
     old = id ? (E.g ? E.g(id) : store[c][id]) : null,
     b = { ...E.d?.(), ...pre, ...old, ...draft };
+  if (!id && !draft && E.first) Object.assign(b, { ...E.first(b), ...pre });
   delete b.id;
   openForm(
     (E.name?.(b) || E.t) + (id ? 'を編集' : 'を追加'),
@@ -370,8 +376,10 @@ function openEditor(c, id, pre, draft) {
       const o = E.n(v, b);
       if (typeof o === 'string') return o;
       const m = E.ok?.(o, id, b) || '保存しました',
-        { fromCalc, ...doc } = { ...b, ...o, at: b.at || Date.now() },
+        { fromCalc, more, t2, t3, ...doc } = { ...b, ...o, at: b.at || Date.now() },
         k = await saveDoc(c, id || newId(), doc);
+      // 2本目と3本目：通過タイムとメモは1本目だけに付ける
+      for (const [i, time] of (more || []).entries()) await saveDoc(c, newId(), { ...doc, time, sp: {}, memo: '', at: doc.at + i + 1 });
       if (k) showToast(m);
       return k;
     },
@@ -382,10 +390,10 @@ function openEditor(c, id, pre, draft) {
 /* 練習・セットの中の1項目 */
 /* 全画面の練習の中で足したものは、その練習（チーム練習など）の続きにする */
 const itemSource = () => (workout?.src && workout.src !== 'own' ? workout.src : undefined);
-function openItemEditor(w, i) {
+function openItemEditor(w, i, sec) {
   const isS = w === 's',
     src = isS ? sessionOf(currentDay).items : store.sets[w].items,
-    o = i == null ? { name: '', detail: '', ...(isS && (itemSource() ? { src: itemSource() } : dayKind(currentDay) === 'team' && { team: true })) } : src[i],
+    o = i == null ? { name: '', detail: '', ...(sec && { sec }), ...(isS && (itemSource() ? { src: itemSource() } : dayKind(currentDay) === 'team' && { team: true })) } : src[i],
     n = src.length + (i == null ? 1 : 0),
     now = effectiveSets(o),
     d = currentDay,
@@ -401,6 +409,8 @@ function openItemEditor(w, i) {
         '30m×4本　レスト4分',
       ],
       ...(isS ? [['times', 'タイム（/ で区切る）', 'text', '4.12 / 4.08']] : []),
+      ['sec', '欄', 'sel', SECTIONS],
+      ['note', '説明・注意（任意）', 'area', '計測あり、スパイクなど'],
       ['n', '本数・セット数', 'num', String(effectiveSets(o).n)],
       ['parts', '1セットの中身（m。+ でつなぐ）', '', isCombo(now) ? now.parts.join('+') : '80+120'],
       ['gaps', '間のレスト', 'list', timeTemplates('rests').map(formatDuration)],
@@ -428,6 +438,7 @@ function openItemEditor(w, i) {
     ],
     {
       ...o,
+      sec: sectionOf(o),
       dm: o.dm ?? '',
       q: o.q ?? '',
       n: o.n ?? '',
@@ -441,7 +452,7 @@ function openItemEditor(w, i) {
     },
     async v => {
       if (!v.name) return '名前を入れてください';
-      const x = { ...o, name: v.name, detail: v.detail };
+      const x = { ...o, name: v.name, detail: v.detail, sec: v.sec, note: v.note };
       for (const q of ['n', 'r', 'k']) {
         delete x[q];
         if (v[q]) {
@@ -588,25 +599,28 @@ onClick('restedit', v => {
   const [where, i] = v.split('/');
   openRestEditor(where, +i);
 });
-function openMenuPicker(w) {
+function openMenuPicker(w, sec) {
   const d = currentDay,
     add = l =>
       (w === 's'
-        ? updateSession(d, { items: [...sessionOf(d).items, ...sameKind(d, freshItems(l, itemSource()))] })
-        : saveDoc('sets', w, { ...store.sets[w], items: [...store.sets[w].items, ...freshItems(l)] })
+        ? updateSession(d, { items: [...sessionOf(d).items, ...sameKind(d, freshItems(l.map(x => ({ ...x, sec: sec || x.sec || sectionOfKind(x.kind) })), itemSource()))] })
+        : saveDoc('sets', w, { ...store.sets[w], items: [...store.sets[w].items, ...freshItems(l.map(x => ({ ...x, sec: x.sec || sectionOfKind(x.kind) })))] })
       ).then(k => k && showToast('追加しました')),
     L = menuLibrary();
-  openOptions('メニューを追加', [
-    { t: '自由に書く', s: '名前も本数も自分で入れる', f: () => openItemEditor(w) },
-    ...(w === 's' && sortedSets().length
+  openOptions(sec ? SECTION_NAMES[sec] + 'に足す' : 'メニューを追加', [
+    { t: '自由に書く', s: '名前も本数も自分で入れる', f: () => openItemEditor(w, null, sec) },
+    ...(w === 's' && !sec ? [{ t: 'よく使われるメニュー', s: '加速の日、最高速度の日、試合前日など', f: ACTIONS.templates }] : []),
+    ...(!sec && frequentMenus().length ? [{ h: 'よく使う' }, ...frequentMenus().map(({ m }) => ({ t: m.name, s: m.detail, f: () => add([menuCore(m)]) }))] : []),
+    ...(w === 's' && !sec && sortedSets().length
       ? [
-          { h: 'メニュー表' },
+          { h: 'メニュー一覧表' },
           ...sortedSets()
             .filter(t => t.items.length)
             .map(t => ({ t: t.name, s: t.items.map(m => m.name).join('、'), f: () => add(t.items) })),
         ]
       : []),
-    ...menuKinds().flatMap(k => {
+    // 欄を選んで足すときは、その欄に合う分類を先に出す
+    ...menuKinds().sort((a, b) => (sec ? (sectionOfKind(b) === sec) - (sectionOfKind(a) === sec) : 0)).flatMap(k => {
       const q = L.filter(l => l.kind === k);
       return q.length ? [{ h: k }, ...q.map(l => ({ t: l.name, s: l.detail, f: () => add([l]) }))] : [];
     }),
@@ -634,14 +648,14 @@ Object.assign(ACTIONS, {
         s: '1人の練習のメニューと、1本ごとのタイム',
         f: () => {
           currentDay = d;
-          activeTabs.menu = 'log';
+          activeTabs.menu = 'day';
           showView('menu', 1);
           openMenuPicker('s');
         },
       },
       { h: 'ほかに残すもの' },
       ...(isFeatureOn('club')
-        ? [{ t: 'チーム練習', s: 'メニュー、キツさ、振り返り、反省点', f: () => openClubDay(todayISO()) }]
+        ? [{ t: 'チーム練習', s: 'みんなでやる練習のメニュー', f: () => openClubDay(todayISO()) }]
         : []),
       ...(isFeatureOn('jog')
         ? [{ t: 'ランニング', s: '距離と時間', f: () => openJogForm(null, { date: d }) }]
@@ -687,9 +701,10 @@ Object.assign(ACTIONS, {
     );
   },
   saveset: () => {
-    const l = freshItems(sessionOf(currentDay).items);
+    const l = freshItems(sessionOf(currentDay).items.filter(m => !m.hide));
     if (!l.length) return showToast('先にメニューを入れてください');
-    openEditor('sets', null, { items: l.map(menuCore) });
+    // 足した順ではなく、アップからダウンの順で登録する
+    openEditor('sets', null, { items: bySection(l.map(m => [m])).flatMap(x => x[2]).map(([m]) => menuCore(m)) });
   },
   tags: () => editStringList('ふり返りの言葉', 'tags', feelingTags()),
   reasons: () => editStringList('調子が悪いときの理由', 'reasons', badReasons()),
@@ -781,7 +796,7 @@ Object.assign(ACTIONS, {
     openListEditor(
       '今日の画面に出すもの',
       homeCards().map(c => ({ ...c, t: HOME_CARDS[c.k] })),
-      l => saveSettings({ home: l.map(x => ({ k: x.k, on: !!x.on })) }),
+      l => saveSettings({ home: l.map(x => ({ k: x.k, on: !!x.on })), homeOwn: true }),
       { fix: true },
     ),
   step: () => openStepEditor(),
@@ -1012,7 +1027,7 @@ onClick('itemedit', v => {
   const [where, i] = v.split('/');
   openItemEditor(where, +i);
 });
-onClick('pick', openMenuPicker);
+onClick('pick', w => openMenuPicker(w));
 /* 行の「削除」 */
 onClick('remove', v => {
   const [c, id] = v.split('/');
@@ -1030,4 +1045,4 @@ onClick('itemremove', v => {
   );
 });
 
-fileReady('dialogs.js', '1.17');
+fileReady('dialogs.js', '1.27');

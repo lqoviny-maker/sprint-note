@@ -65,6 +65,11 @@ const asMenuItems = v =>
           detail: asText(m.detail) ?? '',
           // チーム練習の印
           ...(m.team !== undefined && { team: m.team === true }),
+          // 欄（アップなど）、説明、隠す印
+          ...(m.sec !== undefined && { sec: asText(m.sec) ?? 'main' }),
+          ...(m.g !== undefined && { g: asText(m.g) ?? '' }),
+          ...(m.note !== undefined && { note: asText(m.note) ?? '' }),
+          ...(m.hide !== undefined && { hide: m.hide === true }),
           ...(m.times !== undefined && { times: asNumberList(m.times) ?? [] }),
           // 組の練習：中身の距離、間のレスト、タイムがどの距離か
           ...(m.parts !== undefined && { parts: asNumberList(m.parts) ?? [] }),
@@ -83,6 +88,15 @@ const asLiftItems = v =>
         .map(s => ({ ...s, w: asNumber(s.w), r: asPositive(s.r) }))
         .filter(s => s.w >= 0 && s.r),
     }));
+const asRoutines = v =>
+  isPlainObject(v)
+    ? Object.fromEntries(Object.entries(v).map(([k, l]) => [k, asMenuItems(l)]).filter(([k, l]) => l && /^(up|drill|main|sup|down)$/.test(k)))
+    : undefined;
+const asPlanItems = v => asMenuItems(v)?.map(m => ({ ...m, g: asText(m.g) ?? '', note: m.note ?? '' }));
+const asFileRefs = v =>
+  asObjectList(v)
+    ?.filter(f => validFileId(f.id))
+    .map(f => ({ id: f.id, name: asText(f.name) ?? '写真', n: asPositive(f.n) ?? 1, ...(f.t && { t: true }) }));
 /* need：これがないと使えない項目　rest：[直し方, 使えないときの値]（書いていない項目はそのまま残す） */
 const SCHEMA = {
   records: {
@@ -114,6 +128,7 @@ const SCHEMA = {
       hard: [asPositive, null],
       sleep: [asNumber, null],
       team: [asFlag, false],
+      files: [asFileRefs],
     },
   },
   club: {
@@ -127,6 +142,20 @@ const SCHEMA = {
       review: [asText, ''],
       fix: [asText, ''],
       hard: [asPositive, null],
+      files: [asFileRefs],
+    },
+  },
+  // 作ったメニュー（部活のメニューを作る人のフォーム）
+  plans: {
+    need: { date: asDate },
+    rest: {
+      time: [asText, ''],
+      place: [asText, ''],
+      aim: [asText, ''],
+      note: [asText, ''],
+      items: [asPlanItems, []],
+      files: [asFileRefs, []],
+      at: [asNumber, 0],
     },
   },
   runs: {
@@ -215,6 +244,10 @@ const SCHEMA = {
       tries: [asObject],
       steps: [asObjectList],
       home: [asObjectList],
+      routines: [asRoutines],
+      libOrder: [asTextList],
+      kindOrder: [asTextList],
+      place: [asText],
     },
   },
 };
@@ -255,4 +288,4 @@ function migrateData(data, version) {
   return data;
 }
 
-fileReady('schema.js', '1.17');
+fileReady('schema.js', '1.27');

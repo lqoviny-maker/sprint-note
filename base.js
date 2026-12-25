@@ -22,11 +22,13 @@ const formatDate = s => {
 };
 const parseNumber = s => parseFloat(String(s).normalize('NFKC').replace('−', '-').replace(',', '.'));
 /* 使う人だけが出す機能。設定で選ぶまでは、中身を記録してある人にだけ出す */
-const OPTIONAL_FEATURES = { club: ['club', 'clubslots'], lift: ['lifts'], jog: ['runs'] };
+const OPTIONAL_FEATURES = { club: ['club', 'clubslots', 'plans'], lift: ['lifts'], jog: ['runs'] };
 const isFeatureOn = k => {
   if (!OPTIONAL_FEATURES[k]) return true;
   const { feat, off } = store.settings.main || {};
   if (off?.includes(k)) return feat?.[k] ?? false;
+  // 前の版の「メニュー作成」だけを使っていた人にも、チーム練習を出す
+  if (k === 'club' && feat?.club == null && feat?.plan) return true;
   return feat?.[k] ?? OPTIONAL_FEATURES[k].some(c => Object.keys(store[c]).length > 0);
 };
 /* ---- 保存 ---- */
@@ -49,6 +51,7 @@ const store = {
   clubslots: {},
   lifts: {},
   runs: {},
+  plans: {},
 };
 let booted = false,
   currentEvent = '100',
@@ -116,12 +119,13 @@ async function loadLocal() {
     raw = localStorage.getItem(STORAGE_KEY);
     if (!indexedDb) localRevision = +localStorage.getItem(REVISION_KEY) || 0;
   }
-  if (!raw) return;
+  if (!raw) return false;
   const bad = adoptLocal(raw);
-  if (!bad) return;
+  if (!bad) return true;
   // 使えない件を外したときは、元の文字を別に取っておく
   logError('データの形', bad + '件を読み込めませんでした。元のデータは残してあります');
   if (indexedDb) await indexedDbRequest('readwrite', o => o.put(raw, 'S-original')).catch(() => {});
+  return false; // 読めないものがあった日は、写真の片付けをしない
 }
 /* 保存してある文字を読み込み、まだ保存していない自分の変更を重ねる。戻り値は使えなかった件数 */
 function adoptLocal(raw) {
@@ -373,4 +377,4 @@ const onStart = fn => startTasks.push(fn);
 const ACTIONS = {};
 onClick('act', (name, b) => ACTIONS[name](b));
 
-fileReady('base.js', '1.17');
+fileReady('base.js', '1.27');

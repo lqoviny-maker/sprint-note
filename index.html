@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon.png?v=1">
 <link rel="icon" href="icon.png?v=1">
 <link id="font" rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@700&display=swap">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=30">
 <script>
 /* iPhoneのホーム画面から開いたとき：時計や電池と重ならないように、上に帯を取る */
 document.documentElement.classList.add('site');
@@ -46,10 +46,10 @@ addEventListener('load', () => {
  <div class="hb row"><h1>記録</h1><button class="qm" data-act="help" aria-label="使い方"><span>？</span></button></div><div class="tabs" id="sub-rec"></div><div data-tip="rec"></div><div data-help="rec"></div><div data-help="seg"></div>
  <div class="seg scroll" id="dist"></div>
  <div class="seg scroll up8" id="recmenu"></div>
- <div id="p-rec-me"><form class="qk up12" id="rqf"><input id="rqt" inputmode="decimal" aria-label="練習のタイムや数値" autocomplete="off"><button class="go">記録</button></form>
-  <p class="s up6 m0">今日の練習として残ります。<button class="txt linky" data-act="addpractice">別の日・くわしく入れる</button></p></div>
+ <div id="p-rec-me"><form class="up12" id="rqf"></form>
+  <p class="s up6 m0">今日の練習タイムとして残ります。<button class="txt linky" data-act="addpractice">別の日・くわしく入れる</button></p></div>
  <div id="p-rec-race" hidden><button class="go w100 bigbtn up12" data-act="addrace">＋ 大会の記録を入れる</button><div id="raceask"></div></div>
- <div class="hero"><div id="head"></div><div id="cw"><svg id="chart" role="img" aria-label="日付ごとの記録の線グラフ"></svg></div><div id="tip" class="s" aria-live="polite"></div></div>
+ <div class="hero"><div id="head"></div><div class="seg scroll up12" id="season" hidden></div><div id="sbyears" hidden><div class="trend up12" id="sbW"><svg id="sbS" role="img" aria-label="年ごとのベストの線グラフ"></svg></div><p class="s">上にいくほど良い記録。年を押すと、その年の記録が出ます。</p><div id="sbL"></div></div><div id="cw"><svg id="chart" role="img" aria-label="日付ごとの記録の線グラフ"></svg></div><div id="tip" class="s" aria-live="polite"></div><button class="txt" id="chartall" data-act="chartall" hidden></button></div>
  <div class="up12" id="recs"></div>
  <div id="recmore"><div class="row up18"><button data-act="goal">目標を決める</button><button data-act="dists">種目を編集</button><button data-open="view/sheet">印刷</button></div>
  <details class="fold" id="pbs" hidden><summary>自己ベストの歩み</summary><div id="pbsL"></div></details><details class="fold" id="segD" hidden><summary>区間の変化</summary><div id="segs"></div></details><details class="fold" id="fltD"><summary>条件でしぼる</summary><div class="g" id="flt"></div></details></div>
@@ -83,7 +83,7 @@ addEventListener('load', () => {
 
 <section id="v-more" hidden><div class="band"><div class="in">
  <div class="hb row"><h1>もっと</h1></div>
-<div class="mt"><button data-go="clock"><b>タイマー</b><span class="s">レスト・ストップウォッチ</span></button><button data-go="meet"><b>試合</b><span class="s">日程・持ち物・足合わせ</span></button><button data-clubopen="today" data-needs="club"><b>チーム練習</b><span class="s">予定・メニュー</span></button><button data-liftopen="today" data-needs="lift"><b>筋トレ</b><span class="s">重さ・回数・推移</span></button><button data-jogopen="list" data-needs="jog"><b>ランニング</b><span class="s">距離・時間・推移</span></button><button data-go="vol"><b>練習量</b><span class="s">週ごとの走った距離</span></button><button data-go="calc"><b>計算</b><span class="s">歩幅・風・手動と電動</span></button><button data-go="tech"><b>図鑑</b><span class="s">技術とドリル</span></button><button data-menulist="all"><b>一覧・印刷</b><span class="s">週ごと・写真・PDF</span></button><button data-go="backup"><b>バックアップ</b><span class="s">控え・機種変更</span></button><button data-go="set"><b>設定</b><span class="s">機能・デザイン</span></button></div><button class="up18" id="morefeat" data-go="set">＋ チーム練習・筋トレ・ランニングも使う</button>
+<div class="mt"><button data-go="table"><b>メニュー一覧表</b><span class="s">よく使うメニュー・種目</span></button><button data-go="clock"><b>タイマー</b><span class="s">レスト・ストップウォッチ</span></button><button data-go="meet"><b>試合</b><span class="s">日程・持ち物・足合わせ</span></button><button data-clubopen="today" data-needs="club"><b>チーム練習</b><span class="s">予定・メニュー・送る</span></button><button data-liftopen="today" data-needs="lift"><b>筋トレ</b><span class="s">重さ・回数・推移</span></button><button data-jogopen="list" data-needs="jog"><b>ランニング</b><span class="s">距離・時間・推移</span></button><button data-go="vol"><b>練習量</b><span class="s">週ごとの走った距離</span></button><button data-go="calc"><b>計算</b><span class="s">歩幅・風・手動と電動</span></button><button data-go="tech"><b>図鑑</b><span class="s">技術とドリル</span></button><button data-menulist="all"><b>一覧・印刷</b><span class="s">週ごと・写真・PDF</span></button><button data-go="backup"><b>バックアップ</b><span class="s">控え・機種変更</span></button><button data-go="set"><b>設定</b><span class="s">機能・デザイン</span></button></div><button class="up18" id="morefeat" data-go="set">＋ チーム練習・筋トレ・ランニングも使う</button>
 </div></div></section>
 
 <section id="v-view" hidden><div class="band"><div class="in">
@@ -149,23 +149,28 @@ addEventListener('load', () => {
 <section id="v-menu" hidden><div class="band"><div class="in">
  <div class="hb row"><h1>練習</h1><button class="txt" data-go="clock">タイマー</button><button class="qm" data-act="help" aria-label="使い方"><span>？</span></button></div><div class="tabs" id="sub-menu"></div>
  <div class="row gap12" id="daybar"><button id="d-prev" aria-label="前の日">←</button><input id="d-day" type="date" aria-label="練習日" style="width:auto;flex:1"><button id="d-next" aria-label="次の日">→</button></div>
- <div id="p-menu-log"><div data-tip="log"></div><div data-alertbox></div><div data-help="log"></div><div id="daykind"></div><div id="sess"></div>
- <div class="row up12"><button class="go" data-act="pick">＋ メニュー</button><button data-run="s" id="logrun">練習を始める</button></div>
+ <div id="daykind"></div>
+ <div id="p-menu-day"><div data-tip="day"></div><div data-alertbox></div><div data-help="day"></div><div data-help="sections"></div><div id="freebox"><h2 class="up12" id="freeh"></h2><button class="w100 dwopen" data-act="drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM10 5v14M6 9h2M6 12h2"/></svg>メニュー一覧表から入れる</button><textarea id="freet" rows="6" aria-label="やることを書く" autocomplete="off" placeholder="ジョグ 10分&#10;流し 80m×3本&#10;60m×3本 レスト5分&#10;ダウン"></textarea><p class="s up6">1行に1つずつ。書いた順に並びます。</p><div class="row"><button class="go grow bigbtn" data-act="freego">決定</button><button data-act="freestop" id="freestop">やめる</button></div></div><div id="psess"></div><div id="logfiles"></div></div>
+ <div id="p-menu-log" hidden><div data-tip="log"></div><div data-alertbox></div><div data-help="log"></div><div id="logview" hidden></div><div id="logedit"><p class="s m0">書き終わったら、下の「保存」を押します。</p><div id="sess"></div>
+ <div class="row up12"><button data-act="menushare">メニューをコピー・写真で保存</button><button data-act="pick">＋ メニュー</button><button data-go="video">動画で走りを確認</button></div>
  <div id="dayrecs"></div>
- <div class="row nw up8"><button class="txt" data-act="copy">別の日からコピー</button><button class="txt" data-act="saveset">セットに保存</button></div>
  <h2>ふり返り</h2><div data-help="ref"></div>
  <h3>調子</h3><div class="down14" id="condL"></div>
  <div class="g"><label>キツさ<select id="s-hard"></select></label><label>睡眠（時間）<input id="s-sleep" inputmode="decimal" placeholder="7.5" autocomplete="off"></label></div>
  <div class="row sp up14"><h3 class="m0">感覚</h3><button class="txt" data-act="tags">言葉を編集</button></div><div class="seg" id="tagsd"></div>
  <label class="up18">張り・痛み<button type="button" data-tab="menu/body" id="bsum" style="display:block;width:100%;text-align:left"></button></label>
  <label class="up14">メモ<textarea id="s-memo" placeholder="よかった感覚、次に試すことなど"></textarea></label><button class="txt" data-act="memocue" id="memocue" hidden>メモの1文を「意識」に入れる</button>
- <div id="clr" class="danger"><button class="txt" data-act="clearday">この日の記録を全部消す</button></div></div>
- <div id="p-menu-table" hidden><div class="up12 row sp"><h2 class="m0">自主練のメニュー表</h2><button class="txt" data-menulist="own">一覧で見る</button></div><div data-help="table"></div><div class="row"><button class="go" data-act="paste">文章を貼り付けて作る</button><button data-new="sets">＋ 1つずつ作る</button></div><div class="up14" id="sets"></div>
- <div class="row sp up28"><h2 class="m0">メニュー一覧</h2><button data-new="drills">＋ 追加</button></div><div data-help="lib"></div><div id="lib"></div><button class="txt" data-act="restore" id="rst">消した最初のメニューを戻す</button></div>
+ <div id="clr" class="danger"><button class="txt" data-act="clearday">この日の記録を全部消す</button></div><div class="savebar"><button class="go" data-act="diarysave">保存</button><button data-act="diarycancel">変更をやめる</button></div></div></div>
  <div id="p-menu-cue" hidden><div class="up12" data-help="cue"></div><button class="go" data-new="cues">＋ 意識を追加</button>
  <h2>いま意識中</h2><div id="cues"></div><h2>身についた</h2><div id="cues2"></div></div>
  <div id="p-menu-body" hidden><div id="insight"></div><h2>張り・痛みのマップ</h2><div data-help="body"></div><div id="bwrap"></div><div id="blv" style="min-height:92px;margin-top:10px"></div>
  </div>
+</div></div></section>
+
+<section id="v-table" hidden><div class="band"><div class="in">
+ <div class="hb row"><h1>メニュー一覧表</h1><button class="back txt" data-act="back" aria-label="もどる">‹</button><span class="nw"><button class="txt" data-menulist="own">まとめて見る</button></span><button class="qm" data-act="help" aria-label="使い方"><span>？</span></button></div>
+ <div data-help="table"></div><div class="row"><button class="go" data-act="paste">文章を貼り付けて作る</button><button data-act="templates">よく使われるメニュー</button><button data-new="sets">＋ 1つずつ作る</button></div><div class="up14" id="sets"></div>
+ <div class="row sp up28"><h2 class="m0">種目の一覧</h2><span class="nw"><button class="txt" data-act="sortlib" id="sortlib">並べ替え</button><button data-new="drills">＋ 追加</button></span></div><div data-help="lib"></div><div id="lib"></div><button class="txt" data-act="restore" id="rst">消した最初のメニューを戻す</button>
 </div></div></section>
 
 <section id="v-club" hidden><div class="band"><div class="in">
@@ -175,6 +180,8 @@ addEventListener('load', () => {
  <div id="p-club-week" hidden><div data-help="clubweek"></div><div id="clubW"></div></div>
  <div id="p-club-past" hidden><div id="clubP"></div></div>
 </div></div></section>
+
+<aside id="dw" hidden aria-label="メニュー一覧表"><button class="dwback" data-act="drawerclose" aria-label="閉じる" tabindex="-1"></button><div class="dwin"><div class="dwhead"><b>メニュー一覧表</b><button class="txt" data-act="drawerclose" id="dwclose">× 閉じる</button></div><div id="dwbody"></div><div class="dwfoot"><span id="dwsay" role="status"></span><button class="txt" data-act="drawerundo" id="dwundo" hidden>戻す</button><button class="go" data-act="drawerclose">できた</button></div></div></aside>
 
 <section id="v-weight" hidden><div class="band"><div class="in">
  <div class="hb row"><h1>筋トレ</h1><button class="back txt" data-go="more" aria-label="もどる">‹</button><button class="qm" data-act="help" aria-label="使い方"><span>？</span></button></div><div class="tabs" id="sub-weight"></div>
@@ -205,29 +212,38 @@ addEventListener('load', () => {
   <div id="techlinks"><h2>もっと調べる</h2><ul id="links"></ul></div>
 </div></div></section>
 </main>
-<nav id="nav" aria-label="画面"></nav><button id="fab" aria-label="追加する" data-act="add">＋</button><div id="rn" role="dialog" aria-modal="true" aria-label="練習" hidden></div><dialog id="dlg" aria-labelledby="dlgt"></dialog><div id="tb" hidden><div class="in"><div class="tb1"><span id="tbl">レスト</span><b id="tbt"></b></div><div class="tb2"><button id="tbs">ストップ</button><button id="tbr">リセット</button><button id="tbp">+30秒</button><button id="tbx">中止</button></div></div></div><div id="toast" role="status" hidden></div>
+<nav id="nav" aria-label="画面"></nav><button id="fab" aria-label="追加する" data-act="add">＋</button><div id="rn" role="dialog" aria-modal="true" aria-label="練習" hidden></div><div id="rd" role="dialog" aria-modal="true" aria-label="メニューを見る" hidden></div><input type="file" id="anyfile" accept="image/*,application/pdf,.pdf" multiple hidden><dialog id="dlg" aria-labelledby="dlgt"></dialog><div id="tb" hidden><div class="in"><div class="tb1"><span id="tbl">レスト</span><b id="tbt"></b></div><div class="tb2"><button id="tbs">ストップ</button><button id="tbr">リセット</button><button id="tbp">+30秒</button><button id="tbx">中止</button></div></div></div><div id="toast" role="status" hidden></div>
 
 <!-- 役割ごとのファイル。上から順に読む -->
-<script defer src="base.js?v=20" data-part="base.js"></script>
-<script defer src="schema.js?v=20" data-part="schema.js"></script>
-<script defer src="texts.js?v=20" data-part="texts.js"></script>
-<script defer src="theory.js?v=20" data-part="theory.js"></script>
-<script defer src="dialogs.js?v=20" data-part="dialogs.js"></script>
-<script defer src="backup.js?v=20" data-part="backup.js"></script>
-<script defer src="records.js?v=20" data-part="records.js"></script>
-<script defer src="training.js?v=20" data-part="training.js"></script>
-<script defer src="condition.js?v=20" data-part="condition.js"></script>
-<script defer src="timer.js?v=20" data-part="timer.js"></script>
-<script defer src="video.js?v=20" data-part="video.js"></script>
-<script defer src="clips.js?v=20" data-part="clips.js"></script>
-<script defer src="meet.js?v=20" data-part="meet.js"></script>
-<script defer src="club.js?v=20" data-part="club.js"></script>
-<script defer src="menulist.js?v=20" data-part="menulist.js"></script>
-<script defer src="weight.js?v=20" data-part="weight.js"></script>
-<script defer src="jog.js?v=20" data-part="jog.js"></script>
-<script defer src="look.js?v=20" data-part="look.js"></script>
-<script defer src="sheet.js?v=20" data-part="sheet.js"></script>
-<script defer src="app.js?v=20" data-part="app.js"></script>
+<script defer src="base.js?v=30" data-part="base.js"></script>
+<script defer src="schema.js?v=30" data-part="schema.js"></script>
+<script defer src="texts.js?v=30" data-part="texts.js"></script>
+<script defer src="theory.js?v=30" data-part="theory.js"></script>
+<script defer src="parse.js?v=30" data-part="parse.js"></script>
+<script defer src="dialogs.js?v=30" data-part="dialogs.js"></script>
+<script defer src="files.js?v=30" data-part="files.js"></script>
+<script defer src="backup.js?v=30" data-part="backup.js"></script>
+<script defer src="records.js?v=30" data-part="records.js"></script>
+<script defer src="runs.js?v=30" data-part="runs.js"></script>
+<script defer src="season.js?v=30" data-part="season.js"></script>
+<script defer src="training.js?v=30" data-part="training.js"></script>
+<script defer src="sections.js?v=30" data-part="sections.js"></script>
+<script defer src="condition.js?v=30" data-part="condition.js"></script>
+<script defer src="timer.js?v=30" data-part="timer.js"></script>
+<script defer src="video.js?v=30" data-part="video.js"></script>
+<script defer src="clips.js?v=30" data-part="clips.js"></script>
+<script defer src="meet.js?v=30" data-part="meet.js"></script>
+<script defer src="club.js?v=30" data-part="club.js"></script>
+<script defer src="diary.js?v=30" data-part="diary.js"></script>
+<script defer src="plan.js?v=30" data-part="plan.js"></script>
+<script defer src="menulist.js?v=30" data-part="menulist.js"></script>
+<script defer src="weight.js?v=30" data-part="weight.js"></script>
+<script defer src="jog.js?v=30" data-part="jog.js"></script>
+<script defer src="look.js?v=30" data-part="look.js"></script>
+<script defer src="sheet.js?v=30" data-part="sheet.js"></script>
+<script defer src="share.js?v=30" data-part="share.js"></script>
+<script defer src="drawer.js?v=30" data-part="drawer.js"></script>
+<script defer src="app.js?v=30" data-part="app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.error(e)));

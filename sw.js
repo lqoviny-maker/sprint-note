@@ -14,21 +14,30 @@ const FILES = [
   'schema.js',
   'texts.js',
   'theory.js',
+  'parse.js',
   'dialogs.js',
+  'files.js',
   'backup.js',
   'records.js',
+  'runs.js',
+  'season.js',
   'training.js',
+  'sections.js',
   'condition.js',
   'timer.js',
   'video.js',
   'clips.js',
   'meet.js',
   'club.js',
+  'drawer.js',
+  'diary.js',
+  'plan.js',
   'menulist.js',
   'weight.js',
   'jog.js',
   'look.js',
   'sheet.js',
+  'share.js',
   'app.js',
   'manifest.json',
   'icon.png',
@@ -135,7 +144,11 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     caches.open(APP).then(async cache => {
       const hit = await cache.match(opening ? 'index.html' : req, { ignoreSearch: true });
-      return hit ? fresh(hit) : fetch(req);
+      if (hit) return fresh(hit);
+      const res = await fetch(req);
+      // PDFを読む部品は大きいので、最初は読まない。1度使ったら、次から電波がなくても使える
+      if (res.ok && /\/pdf(?:worker)?\.mjs$|\/pdfdata\.json$/.test(url.pathname)) cache.put(req, res.clone());
+      return res;
     }),
   );
   if (opening) e.waitUntil(update().catch(() => {}));

@@ -201,4 +201,4 @@ function openTemplate(t) {
   };
 }
 
-fileReady('plan.js', '1.27');
+fileReady('plan.js', '1.28');

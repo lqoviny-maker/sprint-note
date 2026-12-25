@@ -82,4 +82,4 @@ onClick('runday', event => {
   showView('rec');
 });
 
-fileReady('runs.js', '1.27');
+fileReady('runs.js', '1.28');

@@ -154,4 +154,4 @@ onClick('dwadd', (i, button) => {
 }
 document.addEventListener('keydown', e => e.key === 'Escape' && !dialogEl.open && closeDrawer());
 
-fileReady('drawer.js', '1.27');
+fileReady('drawer.js', '1.28');

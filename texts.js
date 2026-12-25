@@ -856,4 +856,4 @@ const HOME_CARDS = {
   cue: 'いまの意識',
 };
 
-fileReady('texts.js', '1.27');
+fileReady('texts.js', '1.28');

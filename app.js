@@ -12,6 +12,7 @@ async function startApp() {
   booted = true;
   applyLook(store.settings.main?.look);
   render();
+  if (loadedCleanly) repairStrayRests();
   if (loadedCleanly) cleanUpFiles().catch(err => logError('写真の片付け', err));
 }
 /* 最初に出すのは、よく使うものだけ。チーム練習・筋トレ・ランニングは、使い始めると出る */
@@ -458,4 +459,4 @@ started = true;
 startTasks.forEach(fn => fn());
 showView('home');
 startApp();
-fileReady('app.js', '1.27');
+fileReady('app.js', '1.28');

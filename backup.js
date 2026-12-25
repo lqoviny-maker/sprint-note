@@ -206,4 +206,4 @@ function drawBackupReminder() {
 }
 ACTIONS.bklater = () => saveSettings({ bkS: dayAgo(-7) });
 
-fileReady('backup.js', '1.27');
+fileReady('backup.js', '1.28');

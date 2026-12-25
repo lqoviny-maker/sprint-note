@@ -1013,4 +1013,4 @@ onChange('filter', (name, el) => {
   selectedRecordId = null;
   drawRecords();
 });
-fileReady('records.js', '1.27');
+fileReady('records.js', '1.28');

@@ -252,14 +252,22 @@ const closeFree = () => {
 ACTIONS.freestop = closeFree;
 ACTIONS.freego = async () => {
   const d = currentDay,
-    s = sessionOf(d),
     before = freeItems(d),
     typed = byId('freet').value,
     plan = before.length ? [] : parsePlan(typed);
   // 組に分かれた文章や、何日分もある文章は、確認の画面で自分の分を選ぶ
   if (plan.length > 1 || plan[0]?.groups.length) return openPastePreview(plan, typed, { date: plan.length > 1 ? undefined : plan[0].date || d });
-  const l = readFree(byId('freet').value, before);
-  if (!l.length) return showToast(before.length ? '1つ以上書いてください。全部消すときは「やめる」を押して、種目の「削除」を使います' : 'やることを1行書いてください');
+  if (saveMenuText(d, typed)) closeFree();
+};
+/* 文章のとおりに、その日のメニューを入れ替える。入れられなければ false */
+function saveMenuText(d, text) {
+  const s = sessionOf(d),
+    before = freeItems(d),
+    l = readFree(text, before);
+  if (!l.length) {
+    showToast(before.length ? '1つ以上書いてください。1つも残さないときは、「決める」で種目を削除します' : 'やることを1行書いてください');
+    return false;
+  }
   // 隠してある種目は文章に出ないので、そのまま残す
   const items = [
     ...l.map(m => (before.includes(m) || m.done !== undefined ? m : sameKind(d, freshItems([m]))[0])),
@@ -267,11 +275,11 @@ ACTIONS.freego = async () => {
   ];
   if (before.length) deleteWithUndo(() => updateSession(d, { items }), 'メニューを直しました');
   else {
-    if (!(await updateSession(d, { items }))) return;
+    updateSession(d, { items });
     showToast(d === todayISO() ? '決まりました。「今日」に並んでいます' : `${shortDate(d)}のメニューが決まりました`);
   }
-  closeFree();
-};
+  return true;
+}
 /* 練習の前：その日のメニューを決める */
 function planItemsHtml(d) {
   const s = sessionOf(d),
@@ -697,4 +705,4 @@ onChange('menucheck', (i, el) =>
   }),
 );
 
-fileReady('training.js', '1.27');
+fileReady('training.js', '1.28');

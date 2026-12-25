@@ -2788,16 +2788,51 @@ label :is(input, select, textarea) {
 }
 
 /* ==================== 矢印で下へ進むメニュー（1.19） ==================== */
-.flow {
+.hmc h2 {
+  margin: 0;
+  font-size: 21px;
+}
+.hmh {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 3px solid var(--act);
+}
+.hme {
+  align-self: center;
+  margin-left: auto;
+  min-height: 40px;
+  padding: 4px 18px;
+}
+.hmc .two2 {
   margin-top: 14px;
+}
+.hmc .kindrow {
+  margin-top: 12px;
+}
+#hmt {
+  margin-top: 10px;
+  font-size: 18px;
+  line-height: 1.7;
+}
+.flow {
+  margin-top: 12px;
+}
+.fsec {
+  display: block;
+  margin: 0 0 4px;
+  color: var(--act);
+  font-size: 14px;
+  font-weight: 700;
 }
 .fl {
   position: relative;
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  gap: 14px;
-  padding: 0 0 30px;
-  font-size: 16px;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 0 14px;
   font-weight: 400;
   cursor: pointer;
 }
@@ -2805,16 +2840,18 @@ label :is(input, select, textarea) {
   margin: 0;
 }
 .fl:last-child {
-  padding-bottom: 10px;
+  min-height: 32px;
+  padding-bottom: 4px;
 }
 .fl input {
   -webkit-appearance: none;
   appearance: none;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   min-height: 0;
+  margin-top: 2px;
   padding: 0;
   border: 2px solid var(--edge);
   border-radius: 50%;
@@ -2827,11 +2864,11 @@ label :is(input, select, textarea) {
 }
 .fl input:checked::after {
   content: "";
-  width: 8px;
-  height: 14px;
-  margin-top: -4px;
+  width: 6px;
+  height: 11px;
+  margin-top: -3px;
   border: solid var(--onfill);
-  border-width: 0 3px 3px 0;
+  border-width: 0 2.5px 2.5px 0;
   transform: rotate(45deg);
 }
 /* 丸と丸をつなぐ矢印 */
@@ -2857,51 +2894,66 @@ label :is(input, select, textarea) {
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
+.fl:not(:last-child)::before {
+  left: 11px;
+  top: 28px;
+  bottom: 2px;
+}
+.fl:not(:last-child)::after {
+  left: 8px;
+  bottom: 2px;
+  width: 8px;
+  height: 8px;
+}
 .fl.fd:not(:last-child)::before {
   background: var(--act);
 }
 .fl.fd:not(:last-child)::after {
   border-color: var(--act);
 }
-.fsec {
-  display: block;
-  margin-bottom: 2px;
-  color: var(--act);
-  font-size: 14px;
-  font-weight: 700;
+.ftx {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
 }
 .fl b {
-  font-size: 17px;
-  line-height: 1.5;
+  font-size: 18px;
+  line-height: 1.55;
 }
 .fdt {
-  display: block;
+  font-size: 16px;
+}
+.fno,
+.fti {
+  flex-basis: 100%;
+}
+.fno {
+  color: var(--sub);
+  font-size: 14px;
+  white-space: pre-line;
+}
+.fti {
+  font: 700 19px/1.4 var(--num);
 }
 .fd b,
 .fd .fdt {
   color: var(--sub);
-}
-.fd b {
   font-weight: 500;
 }
 .fnow input {
   border: 3px solid var(--act);
 }
 .fnow b {
-  font-size: 21px;
-}
-.fnow .fdt {
-  font-size: 18px;
+  color: var(--act);
 }
 .fnx {
-  margin-left: 10px;
-  padding: 2px 8px;
+  padding: 1px 8px;
   border-radius: 5px;
   background: color-mix(in srgb, var(--act) 14%, var(--bg));
   color: var(--act);
   font-size: 13px;
   font-weight: 700;
-  white-space: nowrap;
 }
 /* 見やすく表示も、同じ矢印でつなぐ */
 .rdflow .rdi {

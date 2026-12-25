@@ -41,6 +41,7 @@ function tidyLine(raw) {
   return raw
     .replace(/[Ａ-Ｚａ-ｚ０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 65248))
     .replace(/[．]/g, '.')
+    .replace(/＝/g, '=')
     .replace(/[％]/g, '%')
     .replace(/[～]/g, '〜')
     .replace(/(\d)\uFE0F?\u20E3/g, '$1. ')
@@ -58,9 +59,20 @@ function tidyLine(raw) {
     .trim();
 }
 /* 時間の短い書き方（5'、5min、30"、R=5分）を、アプリが読める形にする */
-function tidyDetail(t, combo) {
+/* r は1本ごと、R はセットの間。両方書いてあるときだけ分ける（片方だけなら、これまでどおり1本ごと）。
+ * before：前の行までに読んだ内容。r と R を別の行に書いたときに使う */
+const SMALL_R = /(^|[\s　、,(（])r\s*[:：=]?\s*(?=\d)/,
+  LARGE_R = /(^|[\s　、,(（])R\s*[:：=]?\s*(?=\d)/g;
+function tidyDetail(t, combo, before = '') {
   const between = combo ? 'つなぎ' : 'レスト';
+  if (SMALL_R.test(t) || new RegExp(between + '\\s*\\d').test(before)) t = t.replace(LARGE_R, '$1セット間');
+  const out = tidyRest(t, between);
+  // 「つなぎ90秒　レスト10分」のように並んでいれば、あとのほうはセットの間
+  return combo && /つなぎ\s*\d/.test(before + out) ? out.replace(/レスト(?=\s*\d)/g, 'セット間') : out;
+}
+function tidyRest(t, between) {
   return t
+    .replace(/(^|[\s　、,(（])r\s*[:：=]\s*(?:wb|w\.b\.?|ウォークバック|walk\s*back)/gi, '$1ウォークバック')
     .replace(/(\d+)\s*['’′]\s*(\d{1,2})\s*(?:["”″]|''|’’)/g, '$1分$2秒')
     .replace(/(\d+)\s*(?:min(?:utes?)?|ｍｉｎ)\b\.?/gi, '$1分')
     .replace(/(\d+)\s*sec(?:onds?)?\b\.?/gi, '$1秒')
@@ -74,7 +86,7 @@ function tidyDetail(t, combo) {
     .trim();
 }
 const REST_LINE =
-  /^[（(※・*]*\s*(?:レスト|休憩|休み時間|ウォークバック|WB|つなぎ|リカバリー|rest|r\s*[=:：]?\s*(?=\d)|(?:セット|set|レペ|本数?)\s*間|インターバル\s*[:：=]?\s*\d|強度|設定|ペース|助走\s*\d)/i;
+  /^[（(※・*]*\s*(?:レスト|休憩|休み時間|ウォークバック|WB|つなぎ|リカバリー|rest|r\s*[=:：]?\s*(?=\d)|r\s*[=:：]\s*(?=wb|w\.b|ウォーク|walk)|(?:セット|set|レペ|本数?)\s*間|インターバル\s*[:：=]?\s*\d|強度|設定|ペース|助走\s*\d)/i;
 const NOTE_LINE = /^[（(]*\s*(?:※|＊|\*(?!\d)|注[:：意]|意識|ポイント|目的|目標|補足|備考|→|⇒|↑)/;
 const POLITE = /(?:お願い|よろしく|ください|下さい|しましょう|ましょう|です|ます|ません|でした|ました|ように|こと|禁止|厳守|自由)[。!！〜~ー…]*$/;
 const CLOCK = String.raw`\d{1,2}\s*(?:[:：]\s*\d{2}|時(?:\s*\d{1,2}\s*分|半)?)`;
@@ -426,7 +438,7 @@ function parsePlan(text) {
     if (REST_LINE.test(body) && prev) {
       // 「※」や長い説明は分けて、時間だけを内容に入れる
       const r = body.replace(/^[（(※・*]+\s*/, '').replace(/[)）]$/, (c, i, all) => (/[（(]/.test(all) ? c : ''));
-      prev.detail = (prev.detail ? prev.detail + '　' : '') + tidyDetail(r, prev.run?.length > 1);
+      prev.detail = (prev.detail ? prev.detail + '　' : '') + tidyDetail(r, prev.run?.length > 1, prev.detail);
       continue;
     }
     /* 組の練習の、距離ごとの強さ：「120m 90〜95%」 */
@@ -480,7 +492,7 @@ function readFree(text, before = []) {
     },
     lines = text.split(/\r?\n/).map(raw => {
       const l = raw.replace(/^[\s　]*[・\-‐•]\s*(?=\S)/, '').replace(/\s+/g, ' ').trim();
-      return { raw, l, same: l && !FREE_HEAD.test(l) ? take(m => freeLine(m) === l) : null };
+      return { raw, l, same: l && !FREE_HEAD.test(l) && !(REST_LINE.test(tidyLine(l)) && !hasReps(l)) ? take(m => freeLine(m) === l) : null };
     });
   let sec = 'main';
   for (const { raw, l, same } of lines) {
@@ -502,7 +514,7 @@ function readFree(text, before = []) {
       continue;
     }
     if (REST_LINE.test(body) && prev && !hasReps(body)) {
-      prev.detail = [prev.detail, tidyDetail(body, /\+/.test(prev.detail))].filter(Boolean).join('　').slice(0, 160);
+      prev.detail = [prev.detail, tidyDetail(body, /\+/.test(prev.detail), prev.detail)].filter(Boolean).join('　').slice(0, 160);
       continue;
     }
     // ふつうの文は区切らずに残す。長いときは、全文を説明に入れる
@@ -532,4 +544,4 @@ const isEasyItem = m => /ジョグ|ジョギング|体操|ストレッチ|ウォ
 /* 組を選んで、自分の分だけにする。'' を選ぶと全員分 */
 const itemsForGroup = (items, g) => items.filter(m => !g || !m.g || m.g.split('・').includes(g));
 
-fileReady('parse.js', '1.27');
+fileReady('parse.js', '1.28');

@@ -123,7 +123,7 @@ const editRowHtml = (d, m, i) =>
 let editingHome = false,
   showHidden = false,
   homeAll = false;
-const HOME_ROWS = 7;
+const HOME_ROWS = 12;
 ACTIONS.homeedit = () => {
   editingHome = !editingHome;
   render();
@@ -136,25 +136,39 @@ ACTIONS.showhidden = () => {
   showHidden = !showHidden;
   render();
 };
-/* 上から下へ、矢印で進む形。丸を押すと済みになり、次の種目が目立つ */
+/* 1種目を短く：「120+80m×3セット」を太く、レストは小さく続ける。同じ距離は2度書かない */
+function shortItem(m) {
+  if (planTitle(m) !== m.detail) return [m.name, m.detail];
+  const at = m.detail.search(/[\s　(（]+(?=つなぎ|レスト|セット間|休憩|ウォークバック)/);
+  return at > 0 ? [m.detail.slice(0, at), m.detail.slice(at).trim()] : [m.detail, ''];
+}
+/* 上から下へ、矢印で進む形。丸を押すと済みになり、次の種目に印が付く */
 function flowHtml(d, order, next) {
   let last = onlyMain(sessionOf(d).items) ? 'main' : '';
   return `<div class="flow">${order
     .map(([m, i]) => {
       const k = sectionOf(m),
-        head = k !== last ? `<span class="fsec">${SECTION_NAMES[k]}</span>` : '';
+        head = k !== last ? `<span class="fsec">${SECTION_NAMES[k]}</span>` : '',
+        [title, rest] = shortItem(m);
       last = k;
-      return `<label class="fl hrow ${m.done ? 'fd' : ''} ${i === next ? 'fnow' : ''} ${m.hide ? 'off' : ''}"><input type="checkbox" data-menucheck="${i}" ${m.done ? 'checked' : ''}><span>${head}${dayKind(d) === 'both' ? kindTag(m) + ' ' : ''}<b>${escapeHtml(m.name)}</b>${groupTag(m)}${i === next ? '<span class="fnx">次はこれ</span>' : ''}<span class="fdt">${escapeHtml(m.times?.length ? itemTimesText(m) : m.detail)}</span>${m.note ? `<span class="s block clamp">${escapeHtml(m.note)}</span>` : ''}</span></label>`;
+      return `${head}<label class="fl hrow ${m.done ? 'fd' : ''} ${i === next ? 'fnow' : ''} ${m.hide ? 'off' : ''}"><input type="checkbox" data-menucheck="${i}" ${m.done ? 'checked' : ''}><span class="ftx"><b>${escapeHtml(title)}</b>${rest ? `<span class="fdt">${escapeHtml(rest)}</span>` : ''}${groupTag(m)}${dayKind(d) === 'both' ? ' ' + kindTag(m) : ''}${i === next ? '<span class="fnx">次</span>' : ''}${m.times?.length ? `<span class="fti">${escapeHtml(itemTimesText(m))}</span>` : ''}${m.note ? `<span class="fno">${escapeHtml(m.note)}</span>` : ''}</span></label>`;
     })
     .join('')}</div>`;
 }
+/* その場の編集。「決める」と同じく、1行に1種目の文章で直す */
+ACTIONS.homesave = () => {
+  if (saveMenuText(todayISO(), byId('hmt').value)) {
+    editingHome = false;
+    render();
+  }
+};
 /* 今日の画面の「今日のメニュー」 */
 function homeMenuHtml(d) {
   const s = sessionOf(d),
     rows = s.items.map((m, i) => [m, i]),
     seen = rows.filter(([m]) => !m.hide),
     hidden = rows.length - seen.length,
-    shown = editingHome || showHidden ? rows : seen,
+    shown = showHidden ? rows : seen,
     groups = bySection(shown),
     order = groups.flatMap(g => g[2]),
     next = order.find(([m]) => !m.done && !m.hide)?.[1],
@@ -164,12 +178,16 @@ function homeMenuHtml(d) {
     part = long && !homeAll ? order.slice(from, from + HOME_ROWS) : order,
     rest = order.length - part.length,
     left = seen.filter(([m]) => !m.done).length;
-  return `<div class="card w"><div class="row sp"><b>今日のメニュー${seen.length ? `　<span class="s">${seen.length - left} / ${seen.length}</span>` : ''}</b><span class="nw">${rows.length ? `<button class="txt" data-act="homeedit" aria-pressed="${editingHome}">${editingHome ? '編集を終える' : '編集'}</button><button class="txt" data-open="menu/day">開く</button>` : ''}</span></div>${editingHome ? kindButtons(d) : ''}${
-    rows.length
-      ? editingHome
-        ? `<p class="s up6 m0">書き直すと、そのまま保存されます。</p>${groups.map(([, t, l]) => `${onlyMain(s.items) ? '' : `<h3 class="hsec">${t}</h3>`}${l.map(([m, i]) => editRowHtml(d, m, i)).join('')}`).join('')}<div class="up10"><button data-act="pick">＋ メニュー</button></div>`
-        : `${left || !seen.length ? `<div class="row two2"><button data-run="s">練習を始める</button><button data-reader="${d}">見やすく表示</button></div>` : '<p class="up8 m0">全部終わりました。おつかれさまでした。</p><div class="row two2"><button data-go="video">動画で確認</button>' + (isDiaryWritten(d) ? '<button data-open="menu/log">日誌を見る</button>' : '<button data-act="writediary">日誌を書く</button>') + '</div>'}${flowHtml(d, part, next)}${rest ? `<button class="txt" data-act="homeall">全部見る（あと${rest}種目）</button>` : long ? '<button class="txt" data-act="homeall">たたむ</button>' : ''}${hidden ? `<button class="txt" data-act="showhidden">${showHidden ? '隠した種目をしまう' : `隠した種目 ${hidden}`}</button>` : ''}`
-      : `<p class="s up8">まだ決まっていません。</p>${suggestedSetButtons(d)} <button data-open="menu/day">メニューを決める</button>${filesOf('sessions/' + d).length || filesOf('club/' + d).length ? ` <button data-reader="${d}">写真を見る</button>` : ''}`
+  const buttons = left
+    ? `<button class="go" data-run="s">練習を始める</button><button data-reader="${d}">見やすく表示</button>`
+    : '<button data-go="video">動画で確認</button>' + (isDiaryWritten(d) ? '<button data-open="menu/log">日誌を見る</button>' : '<button data-act="writediary">日誌を書く</button>');
+  if (!rows.length)
+    return `<div class="card w hmc"><h2>今日のメニュー</h2><p class="s up8">まだ決まっていません。</p>${suggestedSetButtons(d)} <button data-open="menu/day">メニューを決める</button>${filesOf('sessions/' + d).length || filesOf('club/' + d).length ? ` <button data-reader="${d}">写真を見る</button>` : ''}</div>`;
+  const text = editingHome ? freeText(seen.map(x => x[0])) : '';
+  return `<div class="card w hmc"><div class="hmh"><h2>今日のメニュー</h2><span class="s">${seen.length - left} / ${seen.length}</span>${editingHome ? '' : '<button class="hme" data-act="homeedit">編集</button>'}</div>${
+    editingHome
+      ? `${kindButtons(d)}<textarea id="hmt" rows="${Math.max(5, Math.min(16, text.split('\n').length + 1))}" aria-label="今日のメニューを直す">${escapeHtml(text)}</textarea><p class="s up6">1行に1つ。行を消すと、その種目が消えます。</p><div class="row two2"><button class="go" data-act="homesave">保存</button><button data-act="homeedit">やめる</button></div><button class="txt" data-open="menu/day">並べ替え・隠す・一覧表から足す</button>`
+      : `${flowHtml(d, part, next)}${rest ? `<button class="txt" data-act="homeall">全部見る（あと${rest}種目）</button>` : long ? '<button class="txt" data-act="homeall">たたむ</button>' : ''}${hidden ? `<button class="txt" data-act="showhidden">${showHidden ? '隠した種目をしまう' : `隠した種目 ${hidden}`}</button>` : ''}${left || !seen.length ? '' : '<p class="up8 m0">全部終わりました。おつかれさまでした。</p>'}<div class="row two2">${seen.length ? buttons : ''}</div>`
   }</div>`;
 }
 
@@ -288,4 +306,22 @@ ACTIONS.place = () => {
   );
 };
 
-fileReady('sections.js', '1.27');
+const isStrayRest = m => /^r\s*[=＝:：]$/i.test(m.name) && !m.times?.length;
+function joinStrayRests(items) {
+  const out = [];
+  for (const m of items) {
+    const prev = out.at(-1);
+    if (prev && isStrayRest(m)) {
+      const add = tidyDetail(tidyLine(m.name + m.detail), /\+/.test(prev.detail), prev.detail);
+      out[out.length - 1] = { ...prev, detail: [prev.detail, add].filter(Boolean).join('　').slice(0, 160) };
+    } else out.push(m);
+  }
+  return out;
+}
+function repairStrayRests() {
+  for (const c of ['sessions', 'sets'])
+    for (const [id, o] of Object.entries(store[c]))
+      if (o.items?.slice(1).some(isStrayRest)) saveDoc(c, id, { ...o, items: joinStrayRests(o.items) });
+}
+
+fileReady('sections.js', '1.28');

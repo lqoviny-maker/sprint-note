@@ -221,7 +221,7 @@ function drawClubPast() {
   setHtml(
     byId('clubP'),
     all.length
-      ? `<div class="chips"><button data-clubpast="" aria-pressed="${!clubPastFilter}">すべて</button>${toggles('clubpast', names, x => x === clubPastFilter)}</div>${month.length ? `<div class="nums"><div>この7日のキツさ<b>${week.length ? mean(week) : '--'}</b></div><div>この4週間<b>${mean(month)}</b></div><div>回数（4週間）<b>${days.filter(d => d >= dayAgo(27)).length}</b></div></div>` : ''}${hard.length > 1 ? '<h3 class="up12">キツさの変化</h3><div id="clubTW" class="trend"><svg id="clubTS" role="img" aria-label="キツさの線グラフ"></svg></div>' : ''}${days
+      ? `<div class="chips"><button data-clubpast="" aria-pressed="${!clubPastFilter}">すべて</button>${toggles('clubpast', names, x => x === clubPastFilter)}</div>${month.length ? `<div class="nums"><div>この7日のキツさ<b>${week.length ? mean(week) : '--'}</b></div><div>この4週間<b>${mean(month)}</b></div><div>回数（4週間）<b>${days.filter(d => d >= dayAgo(27)).length}</b></div></div>` : ''}${hard.length > 1 ? '<h3 class="up12">キツさの変化</h3><div id="clubTW" class="trend"><svg id="clubTS" role="img" aria-label="キツさの線グラフ"></svg></div>' + trendMoreHtml('clubTW', hard.length) : ''}${days
           .slice(0, 60)
           .map(d => {
             const c = clubOf(d);
@@ -239,9 +239,7 @@ function drawClubPast() {
       key: clubPastFilter + hard.length,
     });
 }
-document.addEventListener('click', e => {
-  if (e.target.dataset?.clubpoint) openClubDay(e.target.dataset.clubpoint);
-});
+onClick('clubpoint', d => openClubDay(d));
 /* 日記と過去の一覧で使う中身 */
 const clubText = c =>
   [
@@ -466,4 +464,4 @@ async function startClub(group) {
   openWorkout('club');
 }
 
-fileReady('club.js', '1.31');
+fileReady('club.js', '1.34');

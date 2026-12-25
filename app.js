@@ -12,6 +12,7 @@ async function startApp() {
   booted = true;
   applyLook(store.settings.main?.look);
   render();
+  if (brokenText) showBroken();
   if (loadedCleanly) repairStrayRests();
   if (loadedCleanly) cleanUpFiles().catch(err => logError('写真の片付け', err));
   if (loadedCleanly) cleanUpImages().catch(err => logError('画像の片付け', err));
@@ -64,12 +65,14 @@ function drawHome() {
   const d = new Date(),
     t = todayISO(),
     s = sessionOf(t),
-    raceBest = bestRecord(currentRecords('race')),
-    practiceBest = bestRecord(currentRecords('practice')),
+    races = currentRecords('race'),
+    practices = currentRecords('practice'),
+    raceBest = bestRecord(races),
+    practiceBest = bestRecord(practices),
     // 大会の記録があれば、そちらを主役にする
     b = raceBest || practiceBest,
-    l = currentRecords(raceBest ? 'race' : 'practice'),
-    measured = listDocs('measures').sort((x, y) => y.at - x.at)[0],
+    l = raceBest ? races : practices,
+    measured = listDocs('measures').sort((x, y) => (y.at || 0) - (x.at || 0))[0],
     g = currentGoal(),
     m = upcomingMeets()[0],
     q = listDocs('cues')
@@ -92,9 +95,9 @@ function drawHome() {
     video: () =>
       `<button class="card w vid" data-go="video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h12v12H3zM15 10.5l6-3.5v10l-6-3.5"/></svg><span><b>動画で走りを測る</b><span class="s block">${measured ? '前回　' + (measureText(measured) || formatDate(measured.date)) : '接地時間・ピッチ・歩幅・前傾の角度'}</span></span></button>`,
     pb: () => {
-      const sb = raceBest && seasonBests(currentRecords('race'))[thisSeason()];
-      return b &&
-      `<button class="card red w" data-open="rec/${raceBest ? 'race' : 'me'}"><span class="row sp"><span><span class="s">${escapeHtml(eventName(currentEvent))} ${raceBest ? '大会' : '練習'}ベスト</span><span class="n" style="font-size:64px">${b ? b.time.toFixed(2) : '--'}</span><span class="s">${!b ? 'まだ記録がありません' : g ? (isGoalReached(b, g) ? '目標達成' : '目標まで あと' + Math.abs(b.time - g).toFixed(2) + eventUnit(currentEvent)) : 'グラフを見る'}</span>${sb && sb.id !== b.id ? `<span class="s block">今季ベスト <b>${sb.time.toFixed(2)}</b></span>` : ''}${raceBest && practiceBest ? `<span class="s block">練習ベスト ${practiceBest.time.toFixed(2)}</span>` : ''}${b && g && goalPaceText(b, g) ? `<span class="s block">${escapeHtml(goalPaceText(b, g))}</span>` : ''}</span>${spark(l.slice(-12), b)}</span></button>`;
+      if (!b) return '';
+      const sb = raceBest && seasonBests(races)[thisSeason()];
+      return `<button class="card red w" data-open="rec/${raceBest ? 'race' : 'me'}"><span class="row sp"><span><span class="s">${escapeHtml(eventName(currentEvent))} ${raceBest ? '大会' : '練習'}ベスト</span><span class="n" style="font-size:64px">${b.time.toFixed(2)}</span><span class="s">${g ? (isGoalReached(b, g) ? '目標達成' : '目標まで あと' + Math.abs(b.time - g).toFixed(2) + eventUnit(currentEvent)) : 'グラフを見る'}</span>${sb && sb.id !== b.id ? `<span class="s block">今季ベスト <b>${sb.time.toFixed(2)}</b></span>` : ''}${raceBest && practiceBest ? `<span class="s block">練習ベスト ${practiceBest.time.toFixed(2)}</span>` : ''}${g && goalPaceText(b, g) ? `<span class="s block">${escapeHtml(goalPaceText(b, g))}</span>` : ''}</span>${spark(l.slice(-12), b)}</span></button>`;
     },
     meet: () =>
       askResultHtml() +
@@ -200,15 +203,16 @@ function drawDiary() {
         .join('')}</button>`,
     );
   }
-  const B = {}; // 種目ごとのベスト
-  listDocs('records').forEach(r => {
+  const B = {}, // 種目ごとのベスト
+    records = listDocs('records');
+  records.forEach(r => {
     const k = r.dist + recordKind(r),
       b = B[k];
     if (isLegalWind(r) && (!b || isBetter(r, b))) B[k] = r;
   });
   // 練習で同じ日に何本か走ったものは、1つにまとめて全部のタイムを出す
   const sets = new Map();
-  listDocs('records').forEach(r => {
+  records.forEach(r => {
     if (recordKind(r) !== 'practice') return;
     const k = r.date + '/' + r.dist;
     sets.has(k) ? sets.get(k).push(r) : sets.set(k, [r]);
@@ -225,7 +229,7 @@ function drawDiary() {
         `<button class="ev ${p ? 'pb' : ''}" data-runday="${escapeHtml(l[0].dist)}"><span class="tag">練習</span> <span class="s">${escapeHtml(eventName(l[0].dist))}　${l.length}本${p ? '　練習ベスト' : ''}${places ? '　' + escapeHtml(places) : ''}</span><span class="runline">${runsLineHtml(l)}</span>${l.map(r => r.memo).filter(Boolean).map(t => `<span class="block">${escapeHtml(t)}</span>`).join('')}</button>`,
     );
   }
-  listDocs('records').forEach(r => {
+  records.forEach(r => {
     if (sets.get(r.date + '/' + r.dist)?.length > 1 && recordKind(r) === 'practice') return;
     const p = B[r.dist + recordKind(r)]?.id === r.id;
     add(
@@ -472,4 +476,4 @@ started = true;
 startTasks.forEach(fn => fn());
 showView('home');
 startApp();
-fileReady('app.js', '1.31');
+fileReady('app.js', '1.34');

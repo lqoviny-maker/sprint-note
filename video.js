@@ -832,7 +832,7 @@ const MEASURE_LINES = [
 let measureLine = 'ct',
   measurePicked = null;
 function drawMeasures() {
-  const all = listDocs('measures').sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at),
+  const all = listDocs('measures').sort((a, b) => a.date.localeCompare(b.date) || (a.at || 0) - (b.at || 0)),
     lines = MEASURE_LINES.filter(([k]) => all.some(m => m[k] > 0));
   if (!lines.length) {
     setHtml(
@@ -849,7 +849,7 @@ function drawMeasures() {
   setHtml(
     byId('meas'),
     `<div class="seg">${lines.map(x => `<button data-measureline="${x[0]}" aria-pressed="${x[0] === key}">${x[1]}</button>`).join('')}</div>
- <div id="measW" class="trend"><svg id="measS" role="img" aria-label="計測の線グラフ"></svg></div><p class="s">単位は${note}</p>
+ <div id="measW" class="trend"><svg id="measS" role="img" aria-label="計測の線グラフ"></svg></div>${trendMoreHtml('measW', l.length)}<p class="s">単位は${note}</p>
  ${[...all]
    .reverse()
    .map(
@@ -871,9 +871,7 @@ onClick('measureline', k => {
   measureLine = k;
   drawMeasures();
 });
-document.addEventListener('click', e => {
-  const id = e.target.dataset?.measurepoint;
-  if (!id) return;
+onClick('measurepoint', id => {
   measurePicked = id;
   drawMeasures();
   document.querySelector(`[data-id="m-${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -915,4 +913,4 @@ onClick('videotool', t => {
 onClick('tool', setTool);
 onClick('still', id => openStill(id));
 
-fileReady('video.js', '1.31');
+fileReady('video.js', '1.34');

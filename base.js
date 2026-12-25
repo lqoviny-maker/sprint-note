@@ -20,7 +20,7 @@ const formatDate = s => {
   const d = parseDate(s);
   return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate();
 };
-const parseNumber = s => parseFloat(String(s).normalize('NFKC').replace('−', '-').replace(',', '.'));
+const parseNumber = s => parseFloat(String(s).normalize('NFKC').replace(/[−‐–—]/g, '-').replace(',', '.'));
 /* 使う人だけが出す機能。設定で選ぶまでは、中身を記録してある人にだけ出す */
 const OPTIONAL_FEATURES = { club: ['club', 'clubslots', 'plans'], lift: ['lifts'], jog: ['runs'] };
 const isFeatureOn = k => {
@@ -150,6 +150,7 @@ const openIndexedDb = () =>
     q.onsuccess = () => ok(q.result);
     q.onerror = () => ng(q.error);
   });
+let brokenText = ''; // 読めなかった記録の文字
 async function loadLocal() {
   let raw = null;
   try {
@@ -166,9 +167,24 @@ async function loadLocal() {
     if (!indexedDb) localRevision = +localStorage.getItem(REVISION_KEY) || 0;
   }
   if (!raw) return false;
-  const bad = adoptLocal(raw);
+  let bad;
+  try {
+    bad = adoptLocal(raw);
+  } catch (err) {
+    // 文字そのものが壊れていて読めない。このあとの保存で上書きされる前に、別の名前で取っておく
+    logError('記録が読めない', err);
+    brokenText = raw;
+    try {
+      if (indexedDb) await indexedDbRequest('readwrite', o => o.put(raw, 'S-broken'));
+      else localStorage.setItem(STORAGE_KEY + '-broken', raw);
+    } catch (err2) {
+      logError('壊れた記録の控え', err2);
+    }
+    return false;
+  }
   loadImages();
-  if (!bad) return true;
+  // 前に読めなくなったことがある端末では、画像や写真を片付けない（取り戻すときに要る）
+  if (!bad) return !(indexedDb && (await indexedDbRequest('readonly', o => o.getKey('S-broken')).catch(() => 0)));
   // 使えない件を外したときは、元の文字を別に取っておく
   logError('データの形', bad + '件を読み込めませんでした。元のデータは残してあります');
   if (indexedDb) await indexedDbRequest('readwrite', o => o.put(raw, 'S-original')).catch(() => {});
@@ -261,13 +277,19 @@ function writeDone(batch, merged) {
     byId('unsaved').remove();
     showToast('保存できました');
   }
+  if (unsavedChanges.length) writeLocal();
   if (merged) {
     loadImages();
     render();
   }
 }
+/* 書き込みは1つずつ。書いている間に変えたものは、終わってからまとめて書く */
+let writing = null, // 書いている途中の処理
+  stalled = 0; // 続けて返事がなかった回数
+const WRITE_LIMIT = 10000;
+const withLimit = p => Promise.race([p, new Promise((ok, ng) => setTimeout(() => ng(Error('返事がありません')), WRITE_LIMIT))]);
 async function writeLocal() {
-  if (!unsavedChanges.length) return;
+  if (writing || !unsavedChanges.length) return;
   if (!indexedDb) return writeToLocalStorage();
   try {
     writeToIndexedDb();
@@ -275,7 +297,7 @@ async function writeLocal() {
     // 裏に回っている間に、iPhoneが保存先とのつながりを切ることがある。つなぎ直してもう一度書く
     logError('つなぎ直し', err);
     try {
-      indexedDb = await openIndexedDb();
+      indexedDb = await withLimit(openIndexedDb());
       writeToIndexedDb();
     } catch (err2) {
       writeFailed(err2);
@@ -296,12 +318,35 @@ function writeToLocalStorage() {
   }
 }
 function writeToIndexedDb() {
+  if (writing) return;
   const batch = [...unsavedChanges];
   // 読む・重ねる・書くを1つの処理の中で行うので、ほかのタブが間に入らない
   const t = indexedDb.transaction('kv', 'readwrite'),
     kv = t.objectStore('kv'),
     images = [];
-  let merged = false;
+  let merged = false,
+    next = 0;
+  writing = t;
+  // iPhoneで裏に回ったときなど、返事が来ないまま止まることがある。待ち続けず、つなぎ直して書く
+  const limit = setTimeout(() => {
+    if (writing !== t) return;
+    writing = null;
+    try {
+      t.abort();
+    } catch (err) {
+      logError('止まった書き込み', err);
+    }
+    if (++stalled > 2) return writeFailed(Error('返事がありません'));
+    withLimit(openIndexedDb())
+      .then(db => (indexedDb = db))
+      .then(writeLocal, writeFailed);
+  }, WRITE_LIMIT);
+  const finished = () => {
+    clearTimeout(limit);
+    if (writing !== t) return false;
+    writing = null;
+    return true;
+  };
   kv.get('R').onsuccess = e => {
     const revision = e.target.result || 0;
     const write = () => {
@@ -311,20 +356,28 @@ function writeToIndexedDb() {
           images.push([id, x.img]);
         }
       kv.put(localJsonWithoutImages(), 'S');
-      kv.put((localRevision = revision + 1), 'R');
+      kv.put((next = revision + 1), 'R');
     };
     if (revision === localRevision) return write();
     kv.get('S').onsuccess = e2 => {
-      if (e2.target.result) adoptLocal(e2.target.result);
-      merged = true;
+      try {
+        if (e2.target.result) adoptLocal(e2.target.result);
+        merged = true;
+      } catch (err) {
+        logError('ほかのタブの記録が読めない', err);
+        kv.put(e2.target.result, 'S-broken');
+      }
       write();
     };
   };
   t.oncomplete = () => {
+    if (!finished()) return;
+    stalled = 0;
+    localRevision = next; // 残し終えてから、番号を進める
     images.forEach(([id, img]) => savedImages.set(id, img));
     writeDone(batch, merged);
   };
-  t.onabort = () => writeFailed(t.error);
+  t.onabort = () => finished() && writeFailed(t.error);
 }
 document.addEventListener('visibilitychange', () => unsavedChanges.length && !writeQueued && byId('unsaved') && writeLocal());
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -520,7 +573,7 @@ const startTasks = [];
 const onStart = fn => startTasks.push(fn);
 /* data-act="名前" のボタンで動くもの。各ファイルが足していく */
 const ACTIONS = {};
-onClick('act', (name, b) => ACTIONS[name](b));
+onClick('act', (name, b) => (ACTIONS[name] ? ACTIONS[name](b) : logError('ボタン', Error('受け手がありません：' + name))));
 ACTIONS.retrysave = () => writeLocal();
 
-fileReady('base.js', '1.31');
+fileReady('base.js', '1.34');

@@ -70,12 +70,16 @@ ACTIONS.exp = async () => {
     logError('控えの写真', err);
     showToast('メニューの写真を読めませんでした。写真を除いて控えを取ります');
   }
+  const lost = Object.values(store.stills).filter(x => x.img === IMAGE_ELSEWHERE).length;
   const how = await saveFile(
     new File([backupText(true, files)], `sprint-note-${todayISO()}.json`, { type: 'application/json' }),
   );
   if (!how) return showToast('保存をやめました。控えはまだ取れていません');
   await markBackedUp();
-  showToast(how === 'shared' ? '控えを取りました' : '控えを保存しました。「ダウンロード」の中にあります');
+  showToast(
+    (how === 'shared' ? '控えを取りました' : '控えを保存しました。「ダウンロード」の中にあります') +
+      (lost ? `。残した場面の画像${lost}枚は読めなかったので、入っていません` : ''),
+  );
 };
 ACTIONS.exptext = () => {
   const n = Object.keys(store.stills).length;
@@ -112,6 +116,8 @@ function readBackup(text) {
     data[c] = {};
     for (const [id, v] of Object.entries(good))
       if (/^[\w.~:@+-]{1,100}$/.test(id) && !/^\.+$/.test(id)) {
+        // 画像が入っていない控えなら、この端末にある画像を消さない
+        if (c === 'stills' && v.img === IMAGE_ELSEWHERE && store.stills[id]) v.img = store.stills[id].img;
         list.push([c, id, v]);
         data[c][id] = v;
       } else skipped++;
@@ -177,6 +183,17 @@ ACTIONS.imptext = () => {
   byId('ipg').onclick = () => confirmRestore(byId('ip').value);
 };
 
+/* 端末の記録が壊れていて読めなかったとき。元の文字は S-broken に取ってある */
+function showBroken() {
+  openDialog(
+    dialogHead('記録を読み込めませんでした') +
+      `<p>端末に残っていた記録が壊れていて、読めませんでした。控えがあれば、そこから戻せます。</p>
+<p class="s">壊れた記録も、消さずに取ってあります。ファイルに保存しておくと、あとで直せることがあります。</p>
+<div class="stackbtn"><button class="go" data-act="imp">控えから戻す</button><button id="bkbroken">壊れた記録をファイルに保存</button></div>`,
+  );
+  byId('bkbroken').onclick = () => saveFile(new File([brokenText], `sprint-note-broken-${todayISO()}.txt`, { type: 'text/plain' }));
+}
+
 /* ---- 画面とお知らせ ---- */
 addView('backup', {
   leave: () => (readyFiles = null),
@@ -209,4 +226,4 @@ function drawBackupReminder() {
 }
 ACTIONS.bklater = () => saveSettings({ bkS: dayAgo(-7) });
 
-fileReady('backup.js', '1.31');
+fileReady('backup.js', '1.34');

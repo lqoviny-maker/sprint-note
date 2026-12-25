@@ -142,7 +142,7 @@ function drawJogGraph() {
     `<div class="seg"><button data-jogdistance="" aria-pressed="${every}">すべて</button>${keys.map(k => `<button data-jogdistance="${k}" aria-pressed="${k === jogDistance}">${+k}km</button>`).join('')}</div>
  ${every ? '' : `<div class="seg up10"><button data-jogmetric="sec" aria-pressed="${!pace}">時間</button><button data-jogmetric="pace" aria-pressed="${pace}">1kmあたり</button></div>`}
  <div class="nums">${fig('一番速い', clockText(values[best]))}${l.length > 1 ? fig('前回から', fasterText(values.at(-1) - values.at(-2))) + fig('最初から', fasterText(values.at(-1) - values[0])) : ''}</div>
- <div id="jogW" class="trend"><svg id="jogS" role="img" aria-label="ランニングの${pace ? '1kmあたりの時間' : '時間'}の線グラフ"></svg></div><p id="jogT" class="s" aria-live="polite"></p>`,
+ <div id="jogW" class="trend"><svg id="jogS" role="img" aria-label="ランニングの${pace ? '1kmあたりの時間' : '時間'}の線グラフ"></svg></div>${trendMoreHtml('jogW', l.length)}<p id="jogT" class="s" aria-live="polite"></p>`,
   );
   drawTrend(byId('jogW'), byId('jogS'), {
     points: l.map((r, i) => ({ id: r.id, date: r.date, value: values[i], label: clockText(values[i]) })),
@@ -157,9 +157,7 @@ function drawJogGraph() {
     ? `${formatDate(r.date)}　${kmText(r.km)}　${clockText(r.sec)}　${paceText(paceOf(r))}${r.text ? '　' + r.text : ''}`
     : `上にいくほど速い記録です。${l.length > 1 ? '点を押すと、その日の内容が出ます。' : '同じ距離をもう一度走ると、線でつながります。'}`;
 }
-document.addEventListener('click', e => {
-  const id = e.target.dataset?.jogpoint;
-  if (!id) return;
+onClick('jogpoint', id => {
   jogPicked = jogPicked === id ? null : id;
   drawJogGraph();
 });
@@ -205,4 +203,4 @@ onClick('jogmetric', k => {
   render();
 });
 
-fileReady('jog.js', '1.31');
+fileReady('jog.js', '1.34');

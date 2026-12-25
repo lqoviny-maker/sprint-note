@@ -12,7 +12,7 @@ const DRAWER_TABS = [
 let drawerOpen = false,
   drawerTab = '',
   drawerAdded = 0,
-  drawerLast = null, // 直前に入れる前の文章（1回だけ戻せる）
+  drawerPast = [], // 入れる前の文章。新しいものが後ろ（30回まで戻せる）
   drawerRows = {}; // 行の番号 → 入れる種目
 const templateItems = t => t.items.map(([sec, name, detail]) => ({ sec, name, detail: detail || '', note: '' }));
 /* 書く欄に入れる文章。欄の見出しは付けず、アップからダウンの順に並べる */
@@ -69,14 +69,14 @@ function drawDrawer() {
 }
 function drawDrawerFoot() {
   byId('dwsay').textContent = drawerAdded ? `${drawerAdded}行 入れました` : '押すと、書く欄に入ります';
-  byId('dwundo').hidden = drawerLast == null;
+  byId('dwundo').hidden = !drawerPast.length;
 }
 function openDrawer() {
   if (freeItems(currentDay).length && !freeOpen) ACTIONS.freeedit();
   drawerTab ||= sortedSets().some(t => t.items.length) ? 'sets' : 'preset';
   drawerOpen = true;
   drawerAdded = 0;
-  drawerLast = null;
+  drawerPast = [];
   byId('freet').blur();
   drawDrawer();
   byId('dw').hidden = false;
@@ -100,10 +100,10 @@ function setFreeText(t) {
   box.rows = Math.max(6, Math.min(18, t.split('\n').length + 1));
 }
 ACTIONS.drawerundo = () => {
-  if (drawerLast == null) return;
-  setFreeText(drawerLast.text);
-  drawerAdded = drawerLast.added;
-  drawerLast = null;
+  const last = drawerPast.pop();
+  if (!last) return;
+  setFreeText(last.text);
+  drawerAdded = last.added;
   drawDrawerFoot();
 };
 onClick('dwtab', k => {
@@ -115,7 +115,7 @@ onClick('dwadd', (i, button) => {
   const items = drawerRows[i],
     now = byId('freet').value;
   if (!items) return;
-  drawerLast = { text: now, added: drawerAdded };
+  drawerPast = [...drawerPast.slice(-29), { text: now, added: drawerAdded }];
   // 「■アップ」のように欄を分けて書いてあるときは、それぞれの欄に入れる
   setFreeText(
     now.split('\n').some(l => sectionWord(l.trim().match(FREE_HEAD)?.[1] || ''))
@@ -148,7 +148,8 @@ onClick('dwadd', (i, button) => {
         y = Math.abs(t.clientY - from.y),
         start = from.x;
       from = null;
-      if (y > 45 || Math.abs(x) < 70) return;
+      // 縦に動かしたつもりの、ななめの動きでは開かない
+      if (y > 45 || Math.abs(x) < 70 || Math.abs(x) < y * 2) return;
       if (drawerOpen) x < 0 && closeDrawer();
       else if (x > 0 && start > 24 && start < innerWidth * 0.6 && currentView === 'menu' && activeTabs.menu === 'day' && !dialogEl.open && !workout && byId('rd').hidden) openDrawer();
     },
@@ -157,4 +158,4 @@ onClick('dwadd', (i, button) => {
 }
 document.addEventListener('keydown', e => e.key === 'Escape' && !dialogEl.open && closeDrawer());
 
-fileReady('drawer.js', '1.31');
+fileReady('drawer.js', '1.34');

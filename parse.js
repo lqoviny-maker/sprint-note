@@ -447,13 +447,13 @@ function parsePlan(text) {
     if (REST_LINE.test(body) && prev) {
       // 「※」や長い説明は分けて、時間だけを内容に入れる
       const r = body.replace(/^[（(※・*]+\s*/, '').replace(/[)）]$/, (c, i, all) => (/[（(]/.test(all) ? c : ''));
-      prev.detail = (prev.detail ? prev.detail + '　' : '') + tidyDetail(r, prev.run?.length > 1, prev.detail);
+      prev.detail = ((prev.detail ? prev.detail + '　' : '') + tidyDetail(r, prev.run?.length > 1, prev.detail)).slice(0, 160);
       continue;
     }
     /* 組の練習の、距離ごとの強さ：「120m 90〜95%」 */
     const each = body.match(/^(\d+(?:\.\d+)?)\s*m?\s*(?:目|は|[:：@])?\s*(.*)$/);
     if (prev?.run?.length > 1 && each && prev.run.includes(+each[1]) && !hasReps(body) && !/^(?:回|秒|分|本)/.test(each[2])) {
-      prev.detail += `　${each[1]}m ${each[2]}`.trimEnd();
+      prev.detail = (prev.detail + `　${each[1]}m ${each[2]}`.trimEnd()).slice(0, 160);
       continue;
     }
     if (NOTE_LINE.test(body) || /^[（(]?↑/.test(l) || isSentence(body)) {
@@ -467,7 +467,7 @@ function parsePlan(text) {
     }
     // 行をあけたあとの字下げのない短い説明（強さだけの行など）
     if (prev && !wasGap && /^(?:\d+\s*(?:[〜~\-–]\s*\d+)?\s*%|全力|流し?程度|MAX)[^×]{0,12}$/i.test(body)) {
-      prev.detail = (prev.detail ? prev.detail + '　' : '') + body;
+      prev.detail = ((prev.detail ? prev.detail + '　' : '') + body).slice(0, 160);
       continue;
     }
     add(body);
@@ -523,7 +523,11 @@ function readFree(text, before = []) {
       continue;
     }
     if (REST_LINE.test(body) && prev && !hasReps(body)) {
-      prev.detail = [prev.detail, tidyDetail(body, /\+/.test(prev.detail), prev.detail)].filter(Boolean).join('　').slice(0, 160);
+      const next = { ...prev, detail: [prev.detail, tidyDetail(body, /\+/.test(prev.detail), prev.detail)].filter(Boolean).join('　').slice(0, 160) },
+        kept = keptFields(prev, next);
+      // 前に手で決めたレストなどが、書き足した文章より優先されないようにする
+      for (const k of HAND_SET) if (!(k in kept)) delete next[k];
+      out[out.length - 1] = next;
       continue;
     }
     // ふつうの文は区切らずに残す。長いときは、全文を説明に入れる
@@ -542,6 +546,7 @@ function readFree(text, before = []) {
 /* 書き直した種目に引き継ぐもの。
  * やった記録（済み、タイム、終えた本数、メモ）と負荷の種類は、いつも残す。
  * 手で決めた本数やレストは、文章のほうを書き換えていなければ残す。書き換えたら、新しい文章に合わせる */
+const HAND_SET = ['n', 'r', 'k', 'dm', 'parts', 'tp', 'p', 'walk', 'gaps'];
 function keptFields(old, now) {
   const pick = keys => Object.fromEntries(keys.filter(k => old[k] !== undefined).map(k => [k, old[k]])),
     plain = m => ({ ...effectiveSets({ name: m.name, detail: m.detail, sec: old.sec }), m: metresPerRep({ name: m.name, detail: m.detail }) }),
@@ -572,4 +577,4 @@ const isEasyItem = m => /ジョグ|ジョギング|体操|ストレッチ|ウォ
 /* 組を選んで、自分の分だけにする。'' を選ぶと全員分 */
 const itemsForGroup = (items, g) => items.filter(m => !g || !m.g || m.g.split('・').includes(g));
 
-fileReady('parse.js', '1.31');
+fileReady('parse.js', '1.34');

@@ -27,8 +27,8 @@ const clockTime = n => {
   return Math.floor(n / 60) + ':' + pad2(n % 60);
 };
 const minutesOfDay = t => {
-  const [a, b] = t.split(':').map(Number);
-  return a * 60 + b;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(t);
+  return m ? +m[1] * 60 + +m[2] : 0;
 };
 let raceAlarmOn = false;
 const firedAlarms = new Set();
@@ -36,6 +36,15 @@ const racePlan = r =>
   [...raceSteps(), [r.call, '招集'], [0, 'レース開始']]
     .map(([m, t]) => ({ m, t, at: minutesOfDay(r.time) - m }))
     .sort((a, b) => a.at - b.at);
+/* 今日のうちにする手順。朝早いレースでは、前の日の夜から始まるものもある */
+const stepsOfToday = r =>
+  r.date === todayISO()
+    ? racePlan(r)
+    : r.date === dayAgo(-1)
+      ? racePlan(r)
+          .filter(x => x.at < 0)
+          .map(x => ({ ...x, at: x.at + 1440 }))
+      : [];
 const minutesNow = () => {
   const d = new Date();
   return d.getHours() * 60 + d.getMinutes();
@@ -52,9 +61,10 @@ function drawRace() {
           l
             .map(r => {
               const p = racePlan(r),
-                td = r.date === todayISO(),
-                nx = td ? p.find(x => x.at > n) : null;
-              return `<div style="margin-block:18px"><div class="row sp"><h2 class="m0">${escapeHtml(r.name)}　${escapeHtml(r.time)}</h2><span class="nw"><button class="txt" data-edit="races/${r.id}">編集</button><button class="txt" data-remove="races/${r.id}">削除</button></span></div><p class="s">${formatDate(r.date)}${nx ? `　次は「${escapeHtml(nx.t)}」まであと${nx.at - n >= 60 ? Math.floor((nx.at - n) / 60) + '時間' : ''}${(nx.at - n) % 60}分` : ''}</p>${p.map(x => `<div class="item row ${td && x.at <= n ? 'past' : ''}"><span class="clock">${clockTime(x.at)}</span><span class="grow">${x === nx ? `<b>${escapeHtml(x.t)}</b>` : escapeHtml(x.t)}</span><span class="s">${x.m ? x.m + '分前' : ''}</span></div>`).join('')}</div>`;
+                today = stepsOfToday(r),
+                nx = today.find(x => x.at > n),
+                same = (a, b) => a && a.t === b.t && a.m === b.m;
+              return `<div style="margin-block:18px"><div class="row sp"><h2 class="m0">${escapeHtml(r.name)}　${escapeHtml(r.time)}</h2><span class="nw"><button class="txt" data-edit="races/${r.id}">編集</button><button class="txt" data-remove="races/${r.id}">削除</button></span></div><p class="s">${formatDate(r.date)}${nx ? `　次は「${escapeHtml(nx.t)}」まであと${nx.at - n >= 60 ? Math.floor((nx.at - n) / 60) + '時間' : ''}${(nx.at - n) % 60}分` : ''}</p>${p.map(x => `<div class="item row ${today.some(y => same(y, x) && y.at <= n) ? 'past' : ''}"><span class="clock">${clockTime(x.at)}</span><span class="grow">${same(nx, x) ? `<b>${escapeHtml(x.t)}</b>` : escapeHtml(x.t)}</span><span class="s">${x.at < 0 ? '前の日　' : ''}${x.m ? x.m + '分前' : ''}</span></div>`).join('')}</div>`;
             })
             .join('')
       : '<p class="empty">レースの開始時刻を入れると、アップから招集までの時刻を逆算します。</p>',
@@ -76,7 +86,7 @@ const isRaceClockNeeded = () => {
     today = todayISO();
   return raceAlarmOn
     ? dates.some(d => d >= today)
-    : !document.hidden && currentView === 'meet' && activeTabs.meet === 'day' && dates.includes(today);
+    : !document.hidden && currentView === 'meet' && activeTabs.meet === 'day' && (dates.includes(today) || dates.includes(dayAgo(-1)));
 };
 function syncRaceClock() {
   const needed = isRaceClockNeeded();
@@ -93,8 +103,9 @@ const ALARM_GRACE = 10;
 /* 今日のレースの手順のうち、時刻が来ていて、まだ知らせていないもの（早い順） */
 const dueSteps = () =>
   listDocs('races')
-    .filter(r => r.date === todayISO())
-    .flatMap(r => racePlan(r).map(x => ({ ...x, key: [r.id, r.date, x.at, x.t].join('/') })))
+    .flatMap(r =>
+      stepsOfToday(r).map(x => ({ ...x, key: [r.id, r.date, x.t, x.m].join('/') })),
+    )
     .filter(x => x.at <= minutesNow() && !firedAlarms.has(x.key))
     .sort((a, b) => a.at - b.at);
 function tickRaceClock() {
@@ -231,14 +242,14 @@ onClick('stepremove', i =>
   deleteWithUndo(() =>
     saveSettings({
       steps: raceSteps()
-        .filter((_, k) => k != i)
+        .filter((_, k) => k !== +i)
         .map(([m, t]) => ({ m, t })),
     }),
   ),
 );
-onClick('checkremove', i => deleteWithUndo(() => saveChecklist(checklist().filter((_, k) => k != i))));
+onClick('checkremove', i => deleteWithUndo(() => saveChecklist(checklist().filter((_, k) => k !== +i))));
 onChange('check', (i, el) =>
-  saveChecklist(checklist().map((x, k) => (k == i ? { ...x, d: el.checked } : x))),
+  saveChecklist(checklist().map((x, k) => (k === +i ? { ...x, d: el.checked } : x))),
 );
 
-fileReady('meet.js', '1.31');
+fileReady('meet.js', '1.34');

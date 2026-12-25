@@ -67,12 +67,18 @@ const filteredRecords = () =>
       (!recordFilter.how || r.how === recordFilter.how) &&
       (!recordFilter.wind || (r.wind != null && isLegalWind(r))),
   );
+/* 打ち間違いで、前の地点より早い通過タイムが入っていても、おかしな区間を出さない */
+const inOrder = () => {
+  let last = 0;
+  return ([, t]) => t > last && !!(last = t);
+};
 /* ハードル：1台目まで、台と台の間、最後の台からゴールまで。間は1台あたりの時間も出す */
 function hurdleSegments(r) {
   const p = Object.entries(r.sp)
     .map(([k, t]) => [parseInt(k), +t])
-    .filter(([k, t]) => k > 0 && t > 0)
-    .sort((a, b) => a[0] - b[0]);
+    .filter(([k, t]) => k > 0 && t > 0 && t < r.time)
+    .sort((a, b) => a[0] - b[0])
+    .filter(inOrder());
   if (!p.length) return [];
   let [n, t] = [0, 0];
   const out = p.map(([N, T_]) => {
@@ -93,8 +99,9 @@ function splitSegments(r) {
   if (eventInfo(r.dist).hs) return hurdleSegments(r);
   const p = Object.entries(r.sp)
     .map(([d, t]) => [+d, +t])
-    .filter(([d, t]) => d < +r.dist && t > 0)
-    .sort((a, b) => a[0] - b[0]);
+    .filter(([d, t]) => d > 0 && d < +r.dist && t > 0 && t < r.time)
+    .sort((a, b) => a[0] - b[0])
+    .filter(inOrder());
   if (!p.length) return [];
   p.push([+r.dist, r.time]);
   let d = 0,
@@ -301,6 +308,7 @@ const isBetter = (a, b) => (isHigherBetter(a.dist) ? a.time > b.time : a.time < 
 function setCurrentEvent(d) {
   currentEvent = d;
   selectedRecordId = null;
+  chartAll = false;
   try {
     localStorage.setItem(APP_KEY + '-dist', d);
   } catch (err) {
@@ -322,10 +330,8 @@ async function addQuickRecords(txt, date, memo) {
     b = bestRecord(l),
     how = l.at(-1)?.how || '手動';
   recordMenu = ''; // 入れた記録が見えるようにする
-  let k = true,
-    q = null;
-  for (const [i, t] of v.entries()) {
-    const o = {
+  const at = Date.now(),
+    add = v.map((t, i) => ({
       dist: currentEvent,
       date: date || todayISO(),
       time: Math.round(t * 100) / 100,
@@ -334,11 +340,10 @@ async function addQuickRecords(txt, date, memo) {
       kind: 'practice',
       memo: memo || '',
       ...(store.settings.main?.place && { place: store.settings.main.place }),
-      at: Date.now() + i,
-    };
-    k = (await saveDoc('records', newId(), o)) && k;
-    if (!q || isBetter(o, q)) q = o;
-  }
+      at: at + i,
+    })),
+    q = add.reduce((a, o) => (isBetter(o, a) ? o : a)),
+    k = (await Promise.all(changeMany(() => add.map(o => saveDoc('records', newId(), o))))).every(Boolean);
   if (k)
     showToast(
       (b && isBetter(q, b)
@@ -374,8 +379,9 @@ const askResultHtml = () =>
     .join('');
 const addRace = pre => openEditor('records', null, { kind: 'race', how: '電動', ...pre });
 onClick('raceresult', id => {
-  const m = store.meets[id],
-    d = eventFromText(m.dist);
+  const m = store.meets[id];
+  if (!m) return;
+  const d = eventFromText(m.dist);
   addRace({ meet: m.name, date: m.date, ...(d && { dist: d }) });
 });
 ACTIONS.addrace = () => addRace();
@@ -476,7 +482,8 @@ function bestByDay(l) {
   });
   return [...m.values()];
 }
-const CHART_DAYS = 150;
+const CHART_DAYS = 150,
+  CHART_WIDTH = 12000; // これより広い絵は、iPhoneで描けないことがある
 let chartAll = false;
 ACTIONS.chartall = () => {
   chartAll = !chartAll;
@@ -497,7 +504,7 @@ function drawChart(l, b, g) {
     days = bestByDay(l),
     D = chartAll ? days : days.slice(-CHART_DAYS),
     n = D.length,
-    W = Math.max(V, n * 50),
+    W = Math.max(V, Math.min(CHART_WIDTH, n * 50)),
     sl = W / Math.max(n, Math.min(6, V / 60)),
     T = D.map(r => r.time).concat(g || []),
     lo = Math.min(...T),
@@ -514,6 +521,7 @@ function drawChart(l, b, g) {
   byId('chartall').textContent = chartAll ? `新しい${CHART_DAYS}日だけにする` : `前の日も出す（全部で${days.length}日）`;
   const P = [];
   D.forEach((r, i) => P.push([sl * i + sl / 2, y(r.time)]));
+  const every = Math.ceil(46 / sl); // 何日おきに数字を付けるか
   const si = D.findIndex(r => r.id === selectedRecordId);
   if (si >= 0)
     o += `<line x1="${P[si][0]}" x2="${P[si][0]}" y1="${top - 10}" y2="${bot}" stroke="var(--chalk)" opacity=".6"/>`;
@@ -522,7 +530,7 @@ function drawChart(l, b, g) {
     const [x, Y] = P[i],
       pb = r.id === b?.id,
       d = parseDate(r.date);
-    o += `<circle cx="${x}" cy="${Y}" r="${pb || i === si ? 8 : 5.5}" fill="${pb ? 'var(--gold)' : 'var(--chalk)'}" stroke="${pb ? 'var(--chalk)' : 'var(--track)'}" stroke-width="2"/><text x="${x}" y="${Y - 14}" text-anchor="middle" fill="var(--chalk)" stroke="var(--track)" stroke-width="4" paint-order="stroke" font-size="13" font-weight="700">${r.time.toFixed(2)}</text><text x="${x}" y="${H - 8}" text-anchor="middle" fill="var(--hs)" font-size="13">${d.getMonth() + 1}/${d.getDate()}</text>`;
+    o += `<circle cx="${x}" cy="${Y}" r="${pb || i === si ? 8 : 5.5}" fill="${pb ? 'var(--gold)' : 'var(--chalk)'}" stroke="${pb ? 'var(--chalk)' : 'var(--track)'}" stroke-width="2"/>${(n - 1 - i) % every && !pb && i !== si ? '' : `<text x="${x}" y="${Y - 14}" text-anchor="middle" fill="var(--chalk)" stroke="var(--track)" stroke-width="4" paint-order="stroke" font-size="13" font-weight="700">${r.time.toFixed(2)}</text><text x="${x}" y="${H - 8}" text-anchor="middle" fill="var(--hs)" font-size="13">${d.getMonth() + 1}/${d.getDate()}</text>`}`;
   });
   if (g)
     o += `<line x1="0" x2="${W}" y1="${y(g)}" y2="${y(g)}" stroke="var(--gold)" stroke-width="2" stroke-dasharray="7 5"/>`;
@@ -571,19 +579,12 @@ onClick('trendall', id => {
   trendAll.has(id) ? trendAll.delete(id) : trendAll.add(id);
   render();
 });
-function drawTrendMore(box, total) {
-  let b = document.querySelector(`[data-trendall="${box.id}"]`);
-  if (total <= CHART_DAYS) return b?.remove();
-  if (!b) {
-    b = document.createElement('button');
-    b.className = 'txt';
-    b.dataset.trendall = b.dataset.id = box.id;
-    box.after(b);
-  }
-  b.textContent = trendAll.has(box.id) ? `新しい${CHART_DAYS}回だけにする` : `前の分も出す（全部で${total}回）`;
-}
+/* 「前の分も出す」のボタン。グラフのすぐ下に書いておく。点が少ないうちは何も出さない */
+const trendMoreHtml = (id, total) =>
+  total > CHART_DAYS
+    ? `<button class="txt" data-trendall="${id}" data-id="more-${id}">${trendAll.has(id) ? `新しい${CHART_DAYS}回だけにする` : `前の分も出す（全部で${total}回）`}</button>`
+    : '';
 function drawTrend(box, svg, { points: allPoints, best: bestAt, picked, attribute, lowerIsBetter, key }) {
-  drawTrendMore(box, allPoints.length);
   const from = trendAll.has(box.id) ? 0 : Math.max(0, allPoints.length - CHART_DAYS),
     points = allPoints.slice(from),
     best = bestAt - from;
@@ -592,7 +593,8 @@ function drawTrend(box, svg, { points: allPoints, best: bestAt, picked, attribut
     H = 230;
   if (!V) return;
   const n = points.length,
-    step = Math.max(58, V / Math.max(n, 5)),
+    step = Math.max(Math.min(58, CHART_WIDTH / n), V / Math.max(n, 5)),
+    every = Math.ceil(46 / step), // 点が詰まるときは、数字を間引く
     W = Math.max(V, n * step),
     values = points.map(p => p.value),
     lo = Math.min(...values),
@@ -606,7 +608,7 @@ function drawTrend(box, svg, { points: allPoints, best: bestAt, picked, attribut
     `<line x1="0" x2="${W}" y1="200" y2="200" stroke="var(--line)"/><path d="M${values.map((v, i) => x(i) + ' ' + y(v)).join('L')}" fill="none" stroke="var(--act)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${points
       .map((p, i) => {
         const day = parseDate(p.date);
-        return `<circle cx="${x(i)}" cy="${y(p.value)}" r="${i === best || p.id === picked ? 8 : 5}" fill="var(--act)" stroke="var(--bg)" stroke-width="2"/><text x="${x(i)}" y="${y(p.value) - 14}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">${p.label}</text><text x="${x(i)}" y="220" text-anchor="middle" font-size="13" fill="var(--sub)">${p.under || `${day.getMonth() + 1}/${day.getDate()}`}</text><rect data-${attribute}="${p.id}" x="${x(i) - step / 2}" y="0" width="${step}" height="${H}" fill="transparent"/>`;
+        return `<circle cx="${x(i)}" cy="${y(p.value)}" r="${i === best || p.id === picked ? 8 : 5}" fill="var(--act)" stroke="var(--bg)" stroke-width="2"/>${(n - 1 - i) % every && i !== best && p.id !== picked ? '' : `<text x="${x(i)}" y="${y(p.value) - 14}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">${escapeHtml(p.label)}</text><text x="${x(i)}" y="220" text-anchor="middle" font-size="13" fill="var(--sub)">${escapeHtml(p.under || `${day.getMonth() + 1}/${day.getDate()}`)}</text>`}<rect data-${attribute}="${escapeHtml(p.id)}" x="${x(i) - step / 2}" y="0" width="${step}" height="${H}" fill="transparent"/>`;
       })
       .join('')}`,
   );
@@ -648,28 +650,37 @@ const repsDone = m => {
   const e = effectiveSets(m),
     timed = Math.floor((m.times?.length || 0) / (e.parts.length || 1));
   // 組の途中で終えた分は、走った距離の割合で足す
-  const partial = isCombo(e) && m.p ? e.parts.slice(0, m.p).reduce((a, b) => a + b, 0) / metresPerRep(m) : 0;
+  const partial = isCombo(e) && m.p ? e.parts.slice(0, m.p).reduce((a, b) => a + b, 0) / (metresPerRep(m) || 1) : 0;
   return Math.max((m.c || 0) + partial, timed) || (m.done ? e.n : 0);
 };
+/* 1日分の計算は、中身が変わるまで覚えておく */
+let volumeDays = { tick: -1 };
+function volumeOfDay(d) {
+  if (volumeDays.tick !== storeTick) volumeDays = { tick: storeTick, of: new Map() };
+  if (volumeDays.of.has(d)) return volumeDays.of.get(d);
+  const o = { 全力: 0, テンポ: 0, ドリル: 0, その他: 0, 跳躍: 0, n: 0, jumps: 0, days: 0 };
+  sessionOf(d).items.forEach(m => {
+    const n = repsDone(m),
+      x = metresPerRep(m) * n,
+      z = volumeZone(m);
+    if (z === '跳躍' && n) {
+      o.jumps += n;
+      o.days = 1;
+    }
+    if (!x) return;
+    o[z] += x;
+    o.days = 1;
+    if (z === '全力') o.n += n;
+  });
+  volumeDays.of.set(d, o);
+  return o;
+}
 function volume(from, to) {
   const o = { 全力: 0, テンポ: 0, ドリル: 0, その他: 0, 跳躍: 0, n: 0, jumps: 0, days: 0 };
   for (const d in store.sessions) {
     if (d < from || d > to) continue;
-    let any = 0;
-    sessionOf(d).items.forEach(m => {
-      const n = repsDone(m),
-        x = metresPerRep(m) * n,
-        z = volumeZone(m);
-      if (z === '跳躍' && n) {
-        o.jumps += n;
-        any = 1;
-      }
-      if (!x) return;
-      o[z] += x;
-      any = 1;
-      if (z === '全力') o.n += n;
-    });
-    o.days += any;
+    const day = volumeOfDay(d);
+    for (const k in o) o[k] += day[k];
   }
   return o;
 }
@@ -1035,4 +1046,4 @@ onChange('filter', (name, el) => {
   selectedRecordId = null;
   drawRecords();
 });
-fileReady('records.js', '1.31');
+fileReady('records.js', '1.34');

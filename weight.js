@@ -104,11 +104,17 @@ const minutesText = n =>
 const resumedTime = L => ({ start: L.start + (Date.now() - L.end), end: null });
 let liftClock = 0;
 function syncLiftClock() {
-  const needed = currentView === 'weight' && activeTabs.weight === 'day' && isLiftRunning(liftDay);
+  const needed = !document.hidden && currentView === 'weight' && activeTabs.weight === 'day' && isLiftRunning(liftDay);
   if (needed === !!liftClock) return;
   clearInterval(liftClock);
   liftClock = needed ? setInterval(() => currentView === 'weight' && render(), 2e4) : 0;
 }
+
+/* 画面を消している間は、時間の表示を止める。戻ったらすぐ今の時間にする */
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && currentView === 'weight' && activeTabs.weight === 'day' && isLiftRunning(liftDay)) render();
+  syncLiftClock();
+});
 
 /* ---- 記録の画面 ---- */
 let liftDraft = {}; // まだ記録していない入力 { '日付/番号': { w, r } }
@@ -176,20 +182,9 @@ const LIFT_METRICS = [
 let liftName = null,
   liftMetric = 'top',
   liftPoint = null;
-const doneLiftNames = () => [
-  ...new Set(
-    liftDays().flatMap(d =>
-      liftOf(d)
-        .items.filter(hasSets)
-        .map(x => x.name),
-    ),
-  ),
-];
+const doneLiftNames = () => [...liftDates().byName.keys()];
 const liftSeries = name =>
-  liftDays().flatMap(d => {
-    const item = liftOf(d).items.find(x => x.name === name && hasSets(x));
-    return item ? [{ d, item }] : [];
-  });
+  (liftDates().byName.get(name) || []).map(d => ({ d, item: liftOf(d).items.find(x => x.name === name && hasSets(x)) }));
 function drawLiftGraph() {
   const names = doneLiftNames().sort((a, b) => {
     const at = x => (liftNames().includes(x) ? liftNames().indexOf(x) : 999);
@@ -221,7 +216,7 @@ function drawLiftGraph() {
     `<div class="seg">${names.map(x => `<button data-liftname="${escapeHtml(x)}" aria-pressed="${x === liftName}">${escapeHtml(x)}</button>`).join('')}</div>
  ${byReps ? '' : `<div class="seg up10">${LIFT_METRICS.map(x => `<button data-liftmetric="${x[0]}" aria-pressed="${x[0] === liftMetric}">${x[1]}</button>`).join('')}</div>`}
  <div class="nums">${fig('一番よかった日', kg(values[best]) + unit)}${prev ? fig('前回から', signed(values.at(-1) - values.at(-2)) + unit) : ''}${prev ? fig('最初から', signed(values.at(-1) - values[0]) + unit) : ''}${fig('最後にした日', agoText(daysBetween(last.d, todayISO())))}</div>
- <div id="liftW" class="trend"><svg id="liftC" role="img" aria-label="${escapeHtml(liftName)}の${title}の線グラフ"></svg></div><p id="liftT" class="s" aria-live="polite"></p>
+ <div id="liftW" class="trend"><svg id="liftC" role="img" aria-label="${escapeHtml(liftName)}の${title}の線グラフ"></svg></div>${trendMoreHtml('liftW', series.length)}<p id="liftT" class="s" aria-live="polite"></p>
  <table class="mtab"><thead><tr><th>日付</th><th>セット</th><th>${byReps || liftMetric === 'top' ? '最高' : liftMetric === 'rm' ? '目安' : '合計'}</th><th>前回から</th></tr></thead><tbody>${series
    .map(
      (x, i) =>
@@ -242,9 +237,7 @@ function drawLiftGraph() {
     ? `${formatDate(at.d)}　${kg(value(at.item))}${unit}　${setsLine(at.item.sets)}`
     : note + (series.length > 1 ? '点を押すと、その日のセットが出ます。大きい点が一番よかった日です。' : '');
 }
-document.addEventListener('click', e => {
-  const d = e.target.dataset?.liftpoint;
-  if (!d) return;
+onClick('liftpoint', d => {
   liftPoint = liftPoint === d ? null : d;
   drawLiftGraph();
 });
@@ -359,6 +352,7 @@ Object.assign(ACTIONS, {
     const before = liftDays()
       .filter(k => k < liftDay)
       .at(-1);
+    if (!before) return;
     saveLift(liftDay, {
       items: liftOf(before)
         .items.filter(hasSets)
@@ -448,7 +442,8 @@ onClick('liftrecord', async v => {
 });
 onClick('liftset', v => {
   const [i, k] = v.split('/').map(Number),
-    s = liftOf(liftDay).items[i].sets[k];
+    s = liftOf(liftDay).items[i]?.sets[k];
+  if (!s) return;
   openForm(
     k + 1 + 'セット目',
     [
@@ -475,12 +470,13 @@ onClick('liftsetremove', v => {
 onClick('liftitemremove', v => {
   const d = liftDay;
   // 番号がずれるので、この日の入力途中の数字は捨てる
-  Object.keys(liftDraft).forEach(k => k.startsWith(d) && delete liftDraft[k]);
+  Object.keys(liftDraft).forEach(k => k.startsWith(d + '/') && delete liftDraft[k]);
   deleteWithUndo(() => saveLift(d, { items: liftOf(d).items.filter((_, k) => k !== +v) }));
 });
 onClick('liftrest', v => {
   const i = +v,
     x = liftOf(liftDay).items[i];
+  if (!x) return;
   openForm(
     x.name + 'のレスト',
     [
@@ -534,4 +530,4 @@ onClick('liftrename', old =>
   }),
 );
 
-fileReady('weight.js', '1.31');
+fileReady('weight.js', '1.34');

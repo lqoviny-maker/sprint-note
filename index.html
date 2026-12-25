@@ -10,10 +10,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="スプリント">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon.png?v=1">
-<link rel="icon" href="icon.png?v=1">
+<link rel="apple-touch-icon" href="icon.png?v=2">
+<link rel="icon" href="icon.png?v=2">
 <link id="font" rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@700&display=swap">
-<link rel="stylesheet" href="style.css?v=34">
+<link rel="stylesheet" href="style.css?v=37">
 <script>
 /* iPhoneのホーム画面から開いたとき：時計や電池と重ならないように、上に帯を取る */
 document.documentElement.classList.add('site');
@@ -49,7 +49,7 @@ addEventListener('load', () => {
  <div id="p-rec-me"><form class="up12" id="rqf"></form>
   <p class="s up6 m0">今日の練習タイムとして残ります。<button class="txt linky" data-act="addpractice">別の日・くわしく入れる</button></p></div>
  <div id="p-rec-race" hidden><button class="go w100 bigbtn up12" data-act="addrace">＋ 大会の記録を入れる</button><div id="raceask"></div></div>
- <div class="hero"><div id="head"></div><div class="seg scroll up12" id="season" hidden></div><div id="sbyears" hidden><div class="trend up12" id="sbW"><svg id="sbS" role="img" aria-label="年ごとのベストの線グラフ"></svg></div><p class="s">上にいくほど良い記録。年を押すと、その年の記録が出ます。</p><div id="sbL"></div></div><div id="cw"><svg id="chart" role="img" aria-label="日付ごとの記録の線グラフ"></svg></div><div id="tip" class="s" aria-live="polite"></div><button class="txt" id="chartall" data-act="chartall" hidden></button></div>
+ <div class="hero"><div id="head"></div><div class="seg scroll up12" id="season" hidden></div><div id="sbyears" hidden><div class="trend up12" id="sbW"><svg id="sbS" role="img" aria-label="年ごとのベストの線グラフ"></svg></div><p class="s" id="sbH">上にいくほど良い記録。年を押すと、その年の記録が出ます。</p><div id="sbL"></div></div><div id="cw"><svg id="chart" role="img" aria-label="日付ごとの記録の線グラフ"></svg></div><div id="tip" class="s" aria-live="polite"></div><button class="txt" id="chartall" data-act="chartall" hidden></button></div>
  <div class="up12" id="recs"></div>
  <div id="recmore"><div class="row up18"><button data-act="goal">目標を決める</button><button data-act="dists">種目を編集</button><button data-open="view/sheet">印刷</button></div>
  <details class="fold" id="pbs" hidden><summary>自己ベストの歩み</summary><div id="pbsL"></div></details><details class="fold" id="segD" hidden><summary>区間の変化</summary><div id="segs"></div></details><details class="fold" id="fltD"><summary>条件でしぼる</summary><div class="g" id="flt"></div></details></div>
@@ -216,35 +216,35 @@ addEventListener('load', () => {
 <nav id="nav" aria-label="画面"></nav><button id="fab" aria-label="追加する" data-act="add">＋</button><div id="rn" role="dialog" aria-modal="true" aria-label="練習" hidden></div><div id="rd" role="dialog" aria-modal="true" aria-label="メニューを見る" hidden></div><input type="file" id="anyfile" accept="image/*,application/pdf,.pdf" multiple hidden><dialog id="dlg" aria-labelledby="dlgt"></dialog><div id="tb" hidden><div class="in"><div class="tb1"><span id="tbl">レスト</span><b id="tbt"></b></div><div class="tb2"><button id="tbs">ストップ</button><button id="tbr">リセット</button><button id="tbp">+30秒</button><button id="tbx">中止</button></div></div></div><div id="toast" role="status" hidden></div>
 
 <!-- 役割ごとのファイル。上から順に読む -->
-<script defer src="base.js?v=34" data-part="base.js"></script>
-<script defer src="schema.js?v=34" data-part="schema.js"></script>
-<script defer src="texts.js?v=34" data-part="texts.js"></script>
-<script defer src="theory.js?v=34" data-part="theory.js"></script>
-<script defer src="parse.js?v=34" data-part="parse.js"></script>
-<script defer src="dialogs.js?v=34" data-part="dialogs.js"></script>
-<script defer src="files.js?v=34" data-part="files.js"></script>
-<script defer src="backup.js?v=34" data-part="backup.js"></script>
-<script defer src="records.js?v=34" data-part="records.js"></script>
-<script defer src="runs.js?v=34" data-part="runs.js"></script>
-<script defer src="season.js?v=34" data-part="season.js"></script>
-<script defer src="training.js?v=34" data-part="training.js"></script>
-<script defer src="sections.js?v=34" data-part="sections.js"></script>
-<script defer src="condition.js?v=34" data-part="condition.js"></script>
-<script defer src="timer.js?v=34" data-part="timer.js"></script>
-<script defer src="video.js?v=34" data-part="video.js"></script>
-<script defer src="clips.js?v=34" data-part="clips.js"></script>
-<script defer src="meet.js?v=34" data-part="meet.js"></script>
-<script defer src="club.js?v=34" data-part="club.js"></script>
-<script defer src="diary.js?v=34" data-part="diary.js"></script>
-<script defer src="plan.js?v=34" data-part="plan.js"></script>
-<script defer src="menulist.js?v=34" data-part="menulist.js"></script>
-<script defer src="weight.js?v=34" data-part="weight.js"></script>
-<script defer src="jog.js?v=34" data-part="jog.js"></script>
-<script defer src="look.js?v=34" data-part="look.js"></script>
-<script defer src="sheet.js?v=34" data-part="sheet.js"></script>
-<script defer src="share.js?v=34" data-part="share.js"></script>
-<script defer src="drawer.js?v=34" data-part="drawer.js"></script>
-<script defer src="app.js?v=34" data-part="app.js"></script>
+<script defer src="base.js?v=37" data-part="base.js"></script>
+<script defer src="schema.js?v=37" data-part="schema.js"></script>
+<script defer src="texts.js?v=37" data-part="texts.js"></script>
+<script defer src="theory.js?v=37" data-part="theory.js"></script>
+<script defer src="parse.js?v=37" data-part="parse.js"></script>
+<script defer src="dialogs.js?v=37" data-part="dialogs.js"></script>
+<script defer src="files.js?v=37" data-part="files.js"></script>
+<script defer src="backup.js?v=37" data-part="backup.js"></script>
+<script defer src="records.js?v=37" data-part="records.js"></script>
+<script defer src="runs.js?v=37" data-part="runs.js"></script>
+<script defer src="season.js?v=37" data-part="season.js"></script>
+<script defer src="training.js?v=37" data-part="training.js"></script>
+<script defer src="sections.js?v=37" data-part="sections.js"></script>
+<script defer src="condition.js?v=37" data-part="condition.js"></script>
+<script defer src="timer.js?v=37" data-part="timer.js"></script>
+<script defer src="video.js?v=37" data-part="video.js"></script>
+<script defer src="clips.js?v=37" data-part="clips.js"></script>
+<script defer src="meet.js?v=37" data-part="meet.js"></script>
+<script defer src="club.js?v=37" data-part="club.js"></script>
+<script defer src="diary.js?v=37" data-part="diary.js"></script>
+<script defer src="plan.js?v=37" data-part="plan.js"></script>
+<script defer src="menulist.js?v=37" data-part="menulist.js"></script>
+<script defer src="weight.js?v=37" data-part="weight.js"></script>
+<script defer src="jog.js?v=37" data-part="jog.js"></script>
+<script defer src="look.js?v=37" data-part="look.js"></script>
+<script defer src="sheet.js?v=37" data-part="sheet.js"></script>
+<script defer src="share.js?v=37" data-part="share.js"></script>
+<script defer src="drawer.js?v=37" data-part="drawer.js"></script>
+<script defer src="app.js?v=37" data-part="app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.error(e)));

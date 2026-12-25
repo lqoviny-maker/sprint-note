@@ -72,6 +72,7 @@
 - 保存する項目を増やしたら `schema.js` の `SCHEMA` に足す。形を変えるときは `SCHEMA_VERSION` を上げて `MIGRATIONS` に変換を書く
 - 何件もまとめて変えるときは `changeMany(() => …)` で囲む（描き直しと保存が1回で済む）
 - 残した場面の画像は、記録とは別に `I:番号` に1枚ずつ保存している。`store.stills` の `img` は今までどおり使える
+- 記録の文字が壊れて読めなかったときは、`S-broken` に元の文字を取ってから始める。上書きしない
 - データを変えるときは `saveDoc` / `deleteDoc`、画面の中身は `setHtml(要素, HTML)` を使う
 - ボタンは `data-名前="値"` を付け、機能のファイルで `onClick('名前', …)` と登録する
 - 新しい画面は `addView`、消す操作は `deleteWithUndo` を使う

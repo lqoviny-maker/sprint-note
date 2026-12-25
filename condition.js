@@ -38,7 +38,7 @@ const conditionHtml = (d, s) =>
     )
     .join(
       '',
-    )}</div>${conditionName(s.cond) === '悪い' ? `<p class="s" style="margin:10px 0 6px">思い当たること（押すだけ）</p><div class="seg">${[...new Set([...badReasons(), ...s.why])].map(w => `<button type="button" data-why="${d}/${w}" aria-pressed="${s.why.includes(w)}">${w}</button>`).join('')}<button type="button" class="txt" data-act="reasons">言葉を編集</button></div>` : ''}`;
+    )}</div>${conditionName(s.cond) === '悪い' ? `<p class="s" style="margin:10px 0 6px">思い当たること（押すだけ）</p><div class="seg">${[...new Set([...badReasons(), ...s.why])].map(w => `<button type="button" data-why="${d}/${escapeHtml(w)}" aria-pressed="${s.why.includes(w)}">${escapeHtml(w)}</button>`).join('')}<button type="button" class="txt" data-act="reasons">言葉を編集</button></div>` : ''}`;
 const badReasons = () => store.settings.main?.reasons || BAD_REASONS;
 /* 調子が悪い日が続いたときの、短い知らせ。練習の中身までは指示しない */
 function conditionAlertHtml() {
@@ -87,7 +87,7 @@ byId('bwrap').onclick = e => {
 byId('bwrap').onkeydown = e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.part) {
     e.preventDefault();
-    selectedPart = e.target.dataset.part;
+    selectedPart = selectedPart === e.target.dataset.part ? null : e.target.dataset.part;
     drawBody();
   }
 };
@@ -97,6 +97,7 @@ let careOff = new Set(),
   careEndAt = 0,
   careInterval = 0,
   carePreparing = false,
+  careNamed = false, // 今の部位の名前を読み上げたか
   careLastCue = 0,
   careLeft = null; // ストップ中の残り（ミリ秒）
 const speakText = t => {
@@ -139,15 +140,34 @@ function cStep() {
   careEndAt = Date.now() + 5e3;
   byId('careT').textContent = careQueue[careIndex];
   byId('careX').textContent = `準備　${careIndex + 1} / ${careQueue.length}`;
+  byId('careN').textContent = 5;
+  sayCareName();
+}
+function sayCareName() {
+  careNamed = true;
   speakText('次は、' + careQueue[careIndex]);
 }
+const quiet = () => {
+  try {
+    speechSynthesis.cancel();
+  } catch (err) {
+    logError('voice', err);
+  }
+};
 function cTick() {
   if (careLeft != null) return;
+  // ほかの画面へ移ったら、その場で止めておく。戻ったら「再開」で続きからできる
+  if (currentView !== 'clock' || activeTabs.clock !== 'care') {
+    careLeft = Math.max(0, careEndAt - Date.now());
+    labelCare();
+    return quiet();
+  }
   const r = Math.ceil((careEndAt - Date.now()) / 1000);
   if (r <= 0) {
     if (carePreparing) {
       carePreparing = false;
       careEndAt = Date.now() + byId('careS').value * 1e3;
+      byId('careN').textContent = byId('careS').value;
       byId('careX').textContent = `伸ばす　${careIndex + 1} / ${careQueue.length}`;
       speakText('はじめ');
     } else {
@@ -165,6 +185,7 @@ function cTick() {
 }
 function cStop() {
   clearInterval(careInterval);
+  careLeft = null;
   byId('careR').hidden = true;
   byId('care').hidden = false;
 }
@@ -183,11 +204,12 @@ function startCare(ready) {
   clearInterval(careInterval);
   if (ready) {
     carePreparing = true;
+    careNamed = false;
     careLeft = 5e3;
     byId('careT').textContent = careQueue[0];
     byId('careX').textContent = `準備　1 / ${careQueue.length}`;
     byId('careN').textContent = 5;
-    window.speechSynthesis?.cancel();
+    quiet();
   } else cStep();
   careInterval = setInterval(cTick, 200);
   cTick();
@@ -202,6 +224,7 @@ byId('carePs').onclick = () => {
   else {
     careEndAt = Date.now() + careLeft;
     careLeft = null;
+    if (!careNamed) sayCareName();
   }
   labelCare();
 };
@@ -213,11 +236,7 @@ byId('careSk').onclick = () => {
 };
 byId('careEnd').onclick = () => {
   cStop();
-  try {
-    speechSynthesis.cancel();
-  } catch (err) {
-    logError('cStop', err);
-  }
+  quiet();
 };
 function drawInsights() {
   const l = Object.keys(store.sessions)
@@ -260,12 +279,14 @@ onClick('condition', v => {
   updateSession(d, { cond: sessionOf(d).cond === c ? '' : c });
 });
 onClick('why', v => {
-  const [d, w] = v.split('/'),
+  const d = v.slice(0, 10), // 言葉のほうに「/」が入っていてもよいように、日付の長さで分ける
+    w = v.slice(11),
     why = sessionOf(d).why;
   updateSession(d, { why: why.includes(w) ? why.filter(x => x !== w) : [...why, w] });
 });
 onClick('alertclose', v => saveSettings({ alX: v }));
 onClick('sorelevel', n => {
+  if (!selectedPart) return;
   const body = { ...sessionOf(currentDay).body };
   if (+n) body[selectedPart] = +n;
   else delete body[selectedPart];
@@ -276,4 +297,4 @@ onClick('care', name => {
   drawCare();
 });
 
-fileReady('condition.js', '1.31');
+fileReady('condition.js', '1.34');

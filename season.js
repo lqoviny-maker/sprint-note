@@ -30,7 +30,8 @@ function seasonHeadHtml(l, best) {
   const now = thisSeason(),
     sb = seasonBests(l)[now],
     last = seasonBests(l)[now - 1];
-  const change = (a, b) => (a.time === b.time ? '去年と同じ' : `去年より ${Math.abs(a.time - b.time).toFixed(2)}${eventUnit(a.dist)}${isRunEvent(a.dist) ? (a.time < b.time ? ' 速い' : ' 遅い') : isBetter(a, b) ? ' 上' : ' 下'}`);
+  const before = seasonStart() === 4 ? '昨年度' : '去年';
+  const change = (a, b) => (a.time === b.time ? before + 'と同じ' : `${before}より ${Math.abs(a.time - b.time).toFixed(2)}${eventUnit(a.dist)}${isRunEvent(a.dist) ? (a.time < b.time ? ' 速い' : ' 遅い') : isBetter(a, b) ? ' 上' : ' 下'}`);
   return `<div class="sbrow"><span class="s">今季ベスト（${seasonLabel(now)}）</span>${
     sb
       ? `<b class="sbt">${sb.time.toFixed(2)}</b><span class="s">${gapText(sb, best)}${last ? '　' + change(sb, last) : ''}</span>`
@@ -70,8 +71,9 @@ function drawSeasons(all) {
           n = new Set(all.filter(x => seasonOf(x.date) === y).map(x => x.date + x.meet)).size;
         return `<button class="item sbitem" data-seasonview="${y}"><span><b>${seasonLabel(y)}</b>${r.id === best?.id ? '　<b class="best">自己ベスト</b>' : ''}<span class="s block">${formatDate(r.date)}　${escapeHtml(r.meet || '')}</span><span class="s block">${n}大会${before ? `　${seasonLabel(up[i - 1])}と比べて ${r.time > before.time ? '+' : r.time < before.time ? '−' : '±'}${Math.abs(r.time - before.time).toFixed(2)}` : ''}</span></span><span class="t">${r.time.toFixed(2)}</span></button>`;
       })
-      .join('')}<div class="row up14"><span class="s">年の区切り</span><div class="seg"><button data-seasonfrom="1" aria-pressed="${seasonStart() === 1}">1月から</button><button data-seasonfrom="4" aria-pressed="${seasonStart() === 4}">4月から</button></div></div>`,
+      .join('') || '<p class="empty">ベストに数える記録がまだありません。追い風参考（+2.0mより強い風）は数えません。</p>'}<div class="row up14"><span class="s">年の区切り</span><div class="seg"><button data-seasonfrom="1" aria-pressed="${seasonStart() === 1}">1月から</button><button data-seasonfrom="4" aria-pressed="${seasonStart() === 4}">4月から</button></div></div>`,
   );
+  byId('sbW').hidden = byId('sbH').hidden = !points.length;
   if (points.length)
     drawTrend(byId('sbW'), byId('sbS'), {
       points,
@@ -88,4 +90,4 @@ onClick('seasonview', v => {
 });
 onClick('seasonfrom', v => saveSettings({ seasonFrom: +v }));
 
-fileReady('season.js', '1.31');
+fileReady('season.js', '1.34');

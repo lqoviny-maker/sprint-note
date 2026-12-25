@@ -31,17 +31,19 @@ function sheetBlocks() {
       const x = parseDate(d);
       return `${x.getMonth() + 1}/${x.getDate()}（${WEEKDAYS[x.getDay()]}）`;
     };
+  const allRecords = has('rec') ? listDocs('records') : [];
   if (has('rec'))
-    for (const [d, kind] of [...new Set([...eventList(), ...listDocs('records').map(r => r.dist)])].flatMap(d => [
+    for (const [d, kind] of [...new Set([...eventList(), ...allRecords.map(r => r.dist)])].flatMap(d => [
       [d, 'race'],
       [d, 'practice'],
     ])) {
-      const A = listDocs('records')
+      const A = allRecords
           .filter(r => r.dist === d && recordKind(r) === kind)
           .sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at),
         l = A.filter(r => ok(r.date));
       if (!l.length) continue;
       const b = bestRecord(A),
+        sb = kind === 'race' && seasonBests(A)[thisSeason()],
         p = bestRecord(l),
         D = bestByDay(l).slice(-16),
         V = D.map(r => r.time),
@@ -55,7 +57,7 @@ function sheetBlocks() {
           t: 'k',
           v: [
             ['自己ベスト', b ? b.time.toFixed(2) + u : '--'],
-            ...(kind === 'race' && seasonBests(A)[thisSeason()] ? [['今季ベスト', seasonBests(A)[thisSeason()].time.toFixed(2) + u]] : []),
+            ...(sb ? [['今季ベスト', sb.time.toFixed(2) + u]] : []),
             ['この期間の一番', p ? p.time.toFixed(2) + u : '--'],
             ['記録した数', l.length + '回'],
             ...(g ? [['目標', g.toFixed(2) + u]] : []),
@@ -289,16 +291,19 @@ function renderPaper(pdfMode) {
     y,
     no = 0;
   const F = (z, b) => (x.font = `${b ? 700 : 400} ${z}px ${cs}`),
+    pageNumber = (paper, n) => {
+      paper.save();
+      paper.textBaseline = 'alphabetic';
+      paper.font = `400 20px ${cs}`;
+      paper.fillStyle = '#777';
+      paper.textAlign = 'right';
+      paper.fillText(String(n), W - M, H - 46);
+      paper.restore();
+    },
     fin = () => {
       if (!c) return;
-      x.save();
-      x.textBaseline = 'alphabetic';
-      F(20);
-      x.fillStyle = '#777';
-      x.textAlign = 'right';
-      x.fillText(String(no), W - M, H - 46);
-      x.restore();
       if (pdfMode) {
+        pageNumber(x, no);
         const u = atob(c.toDataURL('image/jpeg', 0.88).split(',')[1]),
           q = new Uint8Array(u.length);
         for (let i = 0; i < u.length; i++) q[i] = u.charCodeAt(i);
@@ -379,10 +384,10 @@ function renderPaper(pdfMode) {
       b.v.forEach((k, i) => {
         x.fillStyle = '#555';
         F(21);
-        x.fillText(k[0], M + i * w, y);
+        x.fillText(k[0], M + i * w, y, w - 12);
         x.fillStyle = '#17191d';
         F(40, 1);
-        x.fillText(k[1], M + i * w, y + 30);
+        x.fillText(k[1], M + i * w, y + 30, w - 12);
       });
       y += 100;
     } else if (b.t === 'b') {
@@ -461,6 +466,8 @@ function renderPaper(pdfMode) {
     }
   }
   fin();
+  // 画像は1枚だけなら短く切るので、ページ番号は2枚以上のときだけ付ける
+  if (!pdfMode && P.length > 1) P.forEach((p, i) => pageNumber(p.getContext('2d'), i + 1));
   if (pdfMode) c.width = c.height = 0;
   P.end = y;
   return P;
@@ -514,32 +521,34 @@ async function buildPdf(P) {
 }
 async function exportSheet(k) {
   byId('vws').textContent = '作っています…';
+  const used = []; // 描くのに使った紙。終わったら片付ける（iPhoneは大きな絵が残ると、次が描けなくなる）
   try {
     await document.fonts?.ready;
     const P = renderPaper(k === 'pdf'),
       nm = 'sprint-note-' + todayISO();
+    used.push(...P);
     if (k === 'pdf') await saveFile(new File([await buildPdf(P)], nm + '.pdf', { type: 'application/pdf' }));
     else {
       if (P.length > 6)
         return showToast(`${P.length}ページあるので、期間を短くするか、PDFで保存してください`);
       const H = 1754,
         c = document.createElement('canvas');
+      used.push(c);
       c.width = 1240;
       c.height = H * (P.length - 1) + (P.length > 1 ? H : Math.min(H, Math.max(P.end + 40, 500)));
       const x = c.getContext('2d');
       x.fillStyle = '#fff';
       x.fillRect(0, 0, c.width, c.height);
       P.forEach((p, i) => x.drawImage(p, 0, i * H));
-      if (P.length === 1) {
-        x.fillRect(900, c.height - 60, 340, 60);
-      }
       const b = await new Promise(r => c.toBlob(r, 'image/png'));
+      if (!b) throw Error('画像にできませんでした');
       await saveFile(new File([b], nm + '.png', { type: 'image/png' }));
     }
   } catch (err) {
     logError('out', err);
     showToast('作れませんでした。もう一度試してください');
   } finally {
+    used.forEach(c => c instanceof HTMLCanvasElement && (c.width = c.height = 0));
     byId('vws').textContent = '';
   }
 }
@@ -564,4 +573,4 @@ onClick('sheetperiod', p => {
   drawView();
 });
 
-fileReady('sheet.js', '1.31');
+fileReady('sheet.js', '1.34');

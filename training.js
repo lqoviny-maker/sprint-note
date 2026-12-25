@@ -705,4 +705,4 @@ onChange('menucheck', (i, el) =>
   }),
 );
 
-fileReady('training.js', '1.28');
+fileReady('training.js', '1.30');

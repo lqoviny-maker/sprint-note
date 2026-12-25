@@ -544,4 +544,4 @@ const isEasyItem = m => /ジョグ|ジョギング|体操|ストレッチ|ウォ
 /* 組を選んで、自分の分だけにする。'' を選ぶと全員分 */
 const itemsForGroup = (items, g) => items.filter(m => !g || !m.g || m.g.split('・').includes(g));
 
-fileReady('parse.js', '1.28');
+fileReady('parse.js', '1.30');

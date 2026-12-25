@@ -564,4 +564,4 @@ onClick('sheetperiod', p => {
   drawView();
 });
 
-fileReady('sheet.js', '1.28');
+fileReady('sheet.js', '1.30');

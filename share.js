@@ -267,4 +267,4 @@ ACTIONS.menushare = () => {
   openMenuShare('d/' + (menuSource('d/' + d) ? d : savedMenuDays()[0] || d));
 };
 
-fileReady('share.js', '1.28');
+fileReady('share.js', '1.30');

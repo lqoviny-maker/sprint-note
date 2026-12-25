@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon.png?v=1">
 <link rel="icon" href="icon.png?v=1">
 <link id="font" rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@700&display=swap">
-<link rel="stylesheet" href="style.css?v=31">
+<link rel="stylesheet" href="style.css?v=33">
 <script>
 /* iPhoneのホーム画面から開いたとき：時計や電池と重ならないように、上に帯を取る */
 document.documentElement.classList.add('site');
@@ -118,7 +118,7 @@ addEventListener('load', () => {
  <div id="filenote"><p class="s up8">真横から、全身が大きく写るように撮ってください。スローモーションだと、より正確に測れます。何本かまとめて選ぶこともできます。動画は送信も保存もされません。</p>
   <ul class="vlist"><li><b>接地時間・ピッチ・歩幅</b><span>着いた瞬間と離れた瞬間を押すだけ</span></li><li><b>前傾や膝の角度</b><span>動画の上に線を引くと、角度が出る</span></li><li><b>気づき</b><span>止めた場面に、写真つきで残せる</span></li></ul></div>
  <div id="see" hidden><div id="shot"></div>
-  <button class="go w100 bigbtn up12" id="vmopen">測る・書き込む</button>
+  <button class="go w100 bigbtn up12" id="vmopen">見る・測る・書き込む</button>
   <div id="notes"></div>
   <details class="fold up18" id="vset"><summary>撮り方をくわしく決める</summary><label>撮り方<select id="slow"><option value="">自動（おすすめ）</option><option value="30,1">通常 30fps</option><option value="60,1">通常 60fps</option><option value="30,4">120fps・ゆっくり再生される</option><option value="30,8">240fps・ゆっくり再生される</option><option value="120,1">120fps・等速で再生される</option><option value="240,1">240fps・等速で再生される</option></select></label><p class="s up6">ふつうは「自動」のままで大丈夫です。</p></details></div>
  <div id="vm" role="dialog" aria-modal="true" aria-label="動画を測る" hidden>
@@ -126,8 +126,9 @@ addEventListener('load', () => {
   <div class="vmstage" id="vmstage"><div id="stage"><video id="vid" muted playsinline preload="auto"></video><canvas id="ink"></canvas></div><button id="zoom" aria-label="拡大">拡大</button></div>
   <div class="vmpanel">
    <div class="vmbar"><div id="marks" aria-hidden="true"></div><input type="range" id="seek" min="0" max="1" step="any" value="0" aria-label="再生位置"></div>
-   <div class="row sp"><span class="s" id="frameNo"></span><select class="wauto" id="rate" aria-label="再生速度"><option value="1">等速</option><option value="0.5">1/2</option><option value="0.25" selected>1/4</option><option value="0.1">1/10</option></select></div>
+   <div class="row sp vminfo"><span class="s" id="frameNo"></span><select class="wauto" id="rate" aria-label="再生速度"><option value="1">等速</option><option value="0.5">1/2</option><option value="0.25" selected>1/4</option><option value="0.1">1/10</option></select></div>
    <div class="vmstep"><button data-frames="-10" aria-label="10コマ戻る">−10</button><button data-frames="-1" aria-label="1コマ戻る">◀ 1</button><button id="pp">再生</button><button data-frames="1" aria-label="1コマ進む">1 ▶</button><button data-frames="10" aria-label="10コマ進む">+10</button></div>
+   <p class="s" id="turnhint" hidden>スマホを横にすると、もっと大きく見られます。</p>
    <div id="t-meas"><div id="kres" aria-live="polite"></div><div class="g big2"><button id="k-on">着いた</button><button id="k-off">離れた</button></div><div class="row sp"><button class="txt" id="k-un">1つ戻す</button><button id="k-save">保存する</button></div></div>
    <div id="t-line" hidden><div class="seg" id="tools"></div><p class="s" id="toolh"></p></div>
    <div id="t-note" hidden><textarea id="noteT" aria-label="この場面の気づき" placeholder="この場面の気づき（例：接地が体より前）"></textarea><button class="go w100 up8" id="stS">この場面に残す</button></div>
@@ -136,8 +137,8 @@ addEventListener('load', () => {
  <div id="p-vlog" hidden><div data-help="still"></div><h2>計測の変化</h2><div id="meas"></div><h2>残した場面</h2><div id="stills"></div></div>
  <div id="p-cmp" hidden><div data-help="cmp"></div>
   <div class="g cslots" id="cslots"></div><input type="file" id="cfile" accept="video/*" multiple hidden>
-  <div id="cbox" hidden><div class="row sp cmpbar"><div class="seg" id="clay"></div><button data-act="cfull" id="cfull">大きく見る</button></div>
-  <div class="two" id="two"><div class="cview"><video id="cv0" muted playsinline preload="auto"></video></div><div class="cview"><video id="cv1" muted playsinline preload="auto"></video></div></div>
+  <div id="cbox" hidden><div class="row sp cmpbar"><div class="seg" id="clay"></div><span class="cmpbtn"><button data-act="cadjust" id="cadjust" aria-pressed="false">合わせる</button><button data-act="cfull" id="cfull">大きく見る</button></span></div>
+  <div class="two" id="two"><div class="cview"><video id="cv0" muted playsinline preload="auto"></video><span class="cname">動画1</span></div><div class="cview"><video id="cv1" muted playsinline preload="auto"></video><span class="cname">動画2</span></div></div>
   <div class="cbar"><button id="c-bk" aria-label="1コマ戻る">◀ 1</button><button id="c-pp" class="go">同時に再生</button><button id="c-fw" aria-label="1コマ進む">1 ▶</button><select id="c-rate" aria-label="再生速度"><option value="1">等速</option><option value="0.5">1/2</option><option value="0.25" selected>1/4</option><option value="0.1">1/10</option></select></div>
   <p class="s up8" id="viewhint">動画の上で、2本指で広げると大きく、つまむと小さくなります。横になぞると位置が動きます。</p><button class="txt" data-act="viewwhole" id="viewwhole" hidden>切れている所まで映す</button><button class="txt" data-act="viewreset" id="viewreset" hidden>大きさと位置を元に戻す</button>
   <div id="ovc" class="down12" hidden><div class="row"><span>動かすほう</span><div class="seg" id="ovt"></div></div><div class="g up8"><label>動画2の濃さ<input type="range" id="ovA" min="0" max="1" step="0.05" value="0.5"></label><label>大きさ<input type="range" id="ovS" min="0.4" max="4" step="0.01" value="1"></label><label>左右にずらす<input type="range" id="ovX" min="-100" max="100" step="0.5" value="0"></label><label>上下にずらす<input type="range" id="ovY" min="-100" max="100" step="0.5" value="0"></label></div></div>
@@ -215,35 +216,35 @@ addEventListener('load', () => {
 <nav id="nav" aria-label="画面"></nav><button id="fab" aria-label="追加する" data-act="add">＋</button><div id="rn" role="dialog" aria-modal="true" aria-label="練習" hidden></div><div id="rd" role="dialog" aria-modal="true" aria-label="メニューを見る" hidden></div><input type="file" id="anyfile" accept="image/*,application/pdf,.pdf" multiple hidden><dialog id="dlg" aria-labelledby="dlgt"></dialog><div id="tb" hidden><div class="in"><div class="tb1"><span id="tbl">レスト</span><b id="tbt"></b></div><div class="tb2"><button id="tbs">ストップ</button><button id="tbr">リセット</button><button id="tbp">+30秒</button><button id="tbx">中止</button></div></div></div><div id="toast" role="status" hidden></div>
 
 <!-- 役割ごとのファイル。上から順に読む -->
-<script defer src="base.js?v=31" data-part="base.js"></script>
-<script defer src="schema.js?v=31" data-part="schema.js"></script>
-<script defer src="texts.js?v=31" data-part="texts.js"></script>
-<script defer src="theory.js?v=31" data-part="theory.js"></script>
-<script defer src="parse.js?v=31" data-part="parse.js"></script>
-<script defer src="dialogs.js?v=31" data-part="dialogs.js"></script>
-<script defer src="files.js?v=31" data-part="files.js"></script>
-<script defer src="backup.js?v=31" data-part="backup.js"></script>
-<script defer src="records.js?v=31" data-part="records.js"></script>
-<script defer src="runs.js?v=31" data-part="runs.js"></script>
-<script defer src="season.js?v=31" data-part="season.js"></script>
-<script defer src="training.js?v=31" data-part="training.js"></script>
-<script defer src="sections.js?v=31" data-part="sections.js"></script>
-<script defer src="condition.js?v=31" data-part="condition.js"></script>
-<script defer src="timer.js?v=31" data-part="timer.js"></script>
-<script defer src="video.js?v=31" data-part="video.js"></script>
-<script defer src="clips.js?v=31" data-part="clips.js"></script>
-<script defer src="meet.js?v=31" data-part="meet.js"></script>
-<script defer src="club.js?v=31" data-part="club.js"></script>
-<script defer src="diary.js?v=31" data-part="diary.js"></script>
-<script defer src="plan.js?v=31" data-part="plan.js"></script>
-<script defer src="menulist.js?v=31" data-part="menulist.js"></script>
-<script defer src="weight.js?v=31" data-part="weight.js"></script>
-<script defer src="jog.js?v=31" data-part="jog.js"></script>
-<script defer src="look.js?v=31" data-part="look.js"></script>
-<script defer src="sheet.js?v=31" data-part="sheet.js"></script>
-<script defer src="share.js?v=31" data-part="share.js"></script>
-<script defer src="drawer.js?v=31" data-part="drawer.js"></script>
-<script defer src="app.js?v=31" data-part="app.js"></script>
+<script defer src="base.js?v=33" data-part="base.js"></script>
+<script defer src="schema.js?v=33" data-part="schema.js"></script>
+<script defer src="texts.js?v=33" data-part="texts.js"></script>
+<script defer src="theory.js?v=33" data-part="theory.js"></script>
+<script defer src="parse.js?v=33" data-part="parse.js"></script>
+<script defer src="dialogs.js?v=33" data-part="dialogs.js"></script>
+<script defer src="files.js?v=33" data-part="files.js"></script>
+<script defer src="backup.js?v=33" data-part="backup.js"></script>
+<script defer src="records.js?v=33" data-part="records.js"></script>
+<script defer src="runs.js?v=33" data-part="runs.js"></script>
+<script defer src="season.js?v=33" data-part="season.js"></script>
+<script defer src="training.js?v=33" data-part="training.js"></script>
+<script defer src="sections.js?v=33" data-part="sections.js"></script>
+<script defer src="condition.js?v=33" data-part="condition.js"></script>
+<script defer src="timer.js?v=33" data-part="timer.js"></script>
+<script defer src="video.js?v=33" data-part="video.js"></script>
+<script defer src="clips.js?v=33" data-part="clips.js"></script>
+<script defer src="meet.js?v=33" data-part="meet.js"></script>
+<script defer src="club.js?v=33" data-part="club.js"></script>
+<script defer src="diary.js?v=33" data-part="diary.js"></script>
+<script defer src="plan.js?v=33" data-part="plan.js"></script>
+<script defer src="menulist.js?v=33" data-part="menulist.js"></script>
+<script defer src="weight.js?v=33" data-part="weight.js"></script>
+<script defer src="jog.js?v=33" data-part="jog.js"></script>
+<script defer src="look.js?v=33" data-part="look.js"></script>
+<script defer src="sheet.js?v=33" data-part="sheet.js"></script>
+<script defer src="share.js?v=33" data-part="share.js"></script>
+<script defer src="drawer.js?v=33" data-part="drawer.js"></script>
+<script defer src="app.js?v=33" data-part="app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.error(e)));

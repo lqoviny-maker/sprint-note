@@ -237,6 +237,7 @@ function drawCompareSlots() {
   const n = compareClips.filter(Boolean).length;
   byId('cbox').hidden = !n;
   if (!n) setFull(false);
+  else followTurn();
   for (const id of ['two', 'cadjs']) byId(id).classList.toggle('one', n === 1);
   document.querySelectorAll('.cadj').forEach((el, i) => (el.hidden = !compareClips[i]));
   compareVideos.forEach((v, i) => (v.parentElement.hidden = !compareClips[i]));
@@ -492,14 +493,41 @@ ACTIONS.viewreset = () => [0, 1].forEach(resetView);
 /* 横長の動画の、切れている左右まで全部映す */
 ACTIONS.viewwhole = () => [0, 1].forEach(i => setCompareView(i, 1, 0, 0));
 /* ---- 大きく見る ---- 画面いっぱいに動画と再生ボタンだけを出す。スマホを横にすると、さらに大きくなる */
+let fullByTurn = false; // スマホを横にしたので、自動で大きくした
 function setFull(on) {
   if (on === isFull()) return;
+  fullByTurn = false;
+  document.body.classList.remove('cmpadj');
+  byId('cadjust').setAttribute('aria-pressed', false);
   document.body.classList.toggle('cmpfull', on);
   byId('cfull').textContent = on ? '× 閉じる' : '大きく見る';
   drawViews();
   if (!on) byId('two').scrollIntoView({ block: 'center' });
 }
-ACTIONS.cfull = () => setFull(!isFull());
+/* 大きく見たまま、2本の開始位置を合わせる */
+ACTIONS.cadjust = () => byId('cadjust').setAttribute('aria-pressed', document.body.classList.toggle('cmpadj'));
+/* 比べているときにスマホを横にすると、自動で画面いっぱいにする。縦に戻すと元に戻る。
+ * 横のまま「閉じる」を押したときは、次に向きを変えるまで閉じたまま */
+const sideways = matchMedia('(orientation: landscape) and (max-height: 520px)');
+let closedSideways = false;
+function followTurn() {
+  if (!sideways.matches) {
+    closedSideways = false;
+    if (fullByTurn) setFull(false);
+    return;
+  }
+  if (isFull() || closedSideways || currentView !== 'video' || videoMode !== 'cmp' || !compareClips.some(Boolean)) return;
+  setFull(true);
+  fullByTurn = true;
+}
+sideways.addEventListener('change', () => {
+  drawTurnHint();
+  followTurn();
+});
+ACTIONS.cfull = () => {
+  closedSideways = sideways.matches && isFull();
+  setFull(!isFull());
+};
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !dialogEl.open) setFull(false);
 });
@@ -534,4 +562,4 @@ const nudgeCompare = (i, n) => {
 onClick('layout', setCompareLayout);
 onClick('nudge', v => nudgeCompare(...v.split('/').map(Number)));
 
-fileReady('clips.js', '1.28');
+fileReady('clips.js', '1.30');

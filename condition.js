@@ -276,4 +276,4 @@ onClick('care', name => {
   drawCare();
 });
 
-fileReady('condition.js', '1.28');
+fileReady('condition.js', '1.30');

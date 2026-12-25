@@ -138,7 +138,7 @@ function showFrame(v, times, i) {
   v.currentTime = Math.min((times[n] + next) / 2, v.duration || Infinity);
 }
 let videoMode = 'see',
-  videoTool = 'meas',
+  videoTool = 'watch', // はじめは見るだけ。選び直すと、アプリを閉じるまで覚えておく
   drawingTool = '',
   drawnShapes = [],
   shapeInProgress = null,
@@ -199,6 +199,7 @@ function drawMode() {
   setHtml(
     byId('vtool'),
     [
+      ['watch', '見る'],
       ['meas', '接地'],
       ['line', '線・角度'],
       ['note', '気づき'],
@@ -206,10 +207,13 @@ function drawMode() {
       .map(x => `<button data-videotool="${x[0]}" aria-pressed="${x[0] === videoTool}">${x[1]}</button>`)
       .join(''),
   );
+  byId('vm').classList.toggle('watch', videoTool === 'watch');
+  drawTurnHint();
   byId('t-meas').hidden = videoTool !== 'meas';
   byId('t-line').hidden = videoTool !== 'line';
   byId('t-note').hidden = videoTool !== 'note';
   if (videoMode !== 'see' || videoTool !== 'line') setTool('');
+  followTurn();
 }
 function setTool(t) {
   drawingTool = t;
@@ -449,6 +453,7 @@ mainVideo().onloadedmetadata = () => {
   byId('see').hidden = false;
   wantedTime = null;
   Object.assign(zoomView, { s: 1, x: 0, y: 0 });
+  drawTurnHint();
   fitStage();
   v.currentTime = 0.001;
   // 同じ動画を開き直したときに、前の気づきを出すための目印
@@ -520,6 +525,11 @@ document.querySelectorAll('[data-frames]').forEach(b => {
 
 /* ---- 測る全画面 ---- */
 const zoomView = { s: 1, x: 0, y: 0 };
+/* 横長の動画を縦のまま見ているときだけ、横にすると大きくなることを知らせる */
+function drawTurnHint() {
+  const v = mainVideo();
+  byId('turnhint').hidden = videoTool !== 'watch' || sideways.matches || !(v.videoWidth > v.videoHeight);
+}
 /* 動画の形のまま、空いている場所いっぱいに出す */
 function fitStage() {
   const box = byId('vmstage'),
@@ -905,4 +915,4 @@ onClick('videotool', t => {
 onClick('tool', setTool);
 onClick('still', id => openStill(id));
 
-fileReady('video.js', '1.28');
+fileReady('video.js', '1.30');

@@ -288,4 +288,4 @@ function migrateData(data, version) {
   return data;
 }
 
-fileReady('schema.js', '1.28');
+fileReady('schema.js', '1.30');

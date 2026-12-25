@@ -1045,4 +1045,4 @@ onClick('itemremove', v => {
   );
 });
 
-fileReady('dialogs.js', '1.28');
+fileReady('dialogs.js', '1.30');
